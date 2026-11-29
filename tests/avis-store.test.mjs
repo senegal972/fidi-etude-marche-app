@@ -289,3 +289,32 @@ test("client de l'écosystème public : l'administrateur ne liste pas ses avis, 
   assert.equal((await lire(ADMIN, { ref: "FIDI-AV-TEST", proprio: "page-agent" })).data.bien.surface, 1, "le cercle interne reste ouvert à l'administrateur");
   delete COMPTES[AUTRE].ecosysteme;
 });
+
+test("changer l'auteur d'un avis : l'avis et ses versions passent au compte désigné, administrateur seulement", async () => {
+  await enregistrer(AGENT, avis(1), { motif: "manuel" }); await attendre();
+  await enregistrer(AGENT, avis(2), { motif: "pdf" });
+  assert.equal((await ecrire(AGENT, { action: "changer_auteur", ref: "FIDI-AV-TEST", vers: AUTRE })).code, 403, "un compte ordinaire ne déplace rien");
+  assert.equal((await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: "inconnu@exemple.fr" })).code, 400);
+  assert.equal((await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-ABSENT", proprio: "page-agent", vers: AUTRE })).code, 404);
+
+  const r = await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: AUTRE });
+  assert.deepEqual([r.code, r.proprietaire, r.versions], [200, AUTRE, 2]);
+  assert.equal((await lire(AGENT, { ref: "FIDI-AV-TEST" })).code, 404, "il n'est plus chez l'ancien auteur");
+  const chezAutre = await lire(AUTRE, { ref: "FIDI-AV-TEST" });
+  assert.deepEqual([chezAutre.code, chezAutre.data.bien.surface, chezAutre.resume.client], [200, 2, "Client 2"]);
+  const versions = (await lire(AUTRE, { ref: "FIDI-AV-TEST", versions: "1" })).versions;
+  assert.deepEqual(versions.map((v) => v.motif).sort(), ["manuel", "pdf"], "les versions suivent, la diffusée comprise");
+  assert.equal((await lire(AUTRE, { ref: "FIDI-AV-TEST", version: versions.find((v) => v.motif === "manuel").id })).data.bien.surface, 1);
+  assert.ok(![...blobs.keys()].some((k) => k.includes("page-agent")), "rien ne reste dans le dossier de l'ancien auteur");
+});
+
+test("changer l'auteur : jamais par-dessus un avis du destinataire, ni vers un client public", async () => {
+  await enregistrer(AGENT, avis(1));
+  await enregistrer(AUTRE, avis(7));
+  assert.equal((await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: AUTRE })).code, 409);
+  assert.equal((await lire(AUTRE, { ref: "FIDI-AV-TEST" })).data.bien.surface, 7, "l'avis du destinataire est intact");
+  assert.equal((await lire(AGENT, { ref: "FIDI-AV-TEST" })).data.bien.surface, 1, "celui de la source aussi");
+  COMPTES["public@exemple.fr"] = { id: "page-public", role: "Collaborateur", ecosysteme: "Public" };
+  try { assert.equal((await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: "public@exemple.fr" })).code, 400); }
+  finally { delete COMPTES["public@exemple.fr"]; }
+});

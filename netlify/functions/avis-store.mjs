@@ -19,6 +19,7 @@
 // POST { action:"enregistrer", ref, data, resume, version?:{ motif, libelle } }
 // POST { action:"supprimer", ref }             409 si une version diffusée existe
 // POST { action:"supprimer_version", ref, id } 409 pour une version diffusée
+// POST { action:"changer_auteur", ref, proprio?, vers:<e-mail> }  administrateur : déplace l'avis et ses versions vers un autre compte
 //
 // Une version « diffusée » (PDF, impression, partage, facture, Word) n'est jamais supprimée ni
 // remplacée : c'est la trace de ce qui a été remis à un tiers.
@@ -204,6 +205,31 @@ export const handler = async (event) => {
         metadata: { ...resume, maj: new Date(maintenant).toISOString(), auteur: found.user.email, empreinte, empreinte_version: empreinteVersion, diffusions },
       });
       return authResp(200, { ok: true, ref, maj: new Date(maintenant).toISOString(), version, diffusions });
+    }
+
+    // Changer l'auteur : l'avis et toutes ses versions (diffusées comprises) passent au compte désigné. Tout est d'abord copié, l'avis
+    // courant en dernier ; rien n'est retiré de la source avant. Un arrêt en cours de route laisse donc la source entière et se rejoue.
+    if (corps.action === "changer_auteur") {
+      if (!admin) return authResp(403, { error: "Réservé aux administrateurs." });
+      const vers = String(corps.vers || "").trim().toLowerCase();
+      const dest = (await lesComptes()).find((c) => c.email === vers) || null;
+      if (!dest || !COMPTE_VALIDE.test(String(dest.id))) return authResp(400, { error: "Compte inconnu." });
+      if (dest.id !== moi && !peutVoir(lecteur, dest)) return authResp(400, { error: "Cet avis ne peut pas être donné à un client public." });
+      if (dest.id === compte) return authResp(200, { ok: true, ref, inchange: true });
+      const brut = await store.get(cleDoc(compte, ref), { type: "text" });
+      if (brut == null) return authResp(404, { error: "Avis introuvable" });
+      if (await store.getMetadata(cleDoc(dest.id, ref))) return authResp(409, { error: "Ce compte a déjà un avis portant cette référence." });
+      const versions = await listerVersions(store, compte, ref);
+      for (let i = 0; i < versions.length; i += 4) {
+        await Promise.all(versions.slice(i, i + 4).map(async (v) => {
+          const corpsV = await store.get(v.cle, { type: "text" });
+          if (corpsV != null) await store.set(prefixeVersions(dest.id, ref) + v.id, corpsV, { metadata: await meta(store, v.cle) });
+        }));
+      }
+      await store.set(cleDoc(dest.id, ref), brut, { metadata: await meta(store, cleDoc(compte, ref)) });
+      await store.delete(cleDoc(compte, ref));
+      await Promise.all(versions.map((v) => store.delete(v.cle)));
+      return authResp(200, { ok: true, ref, proprietaire: dest.email, versions: versions.length });
     }
 
     if (corps.action === "supprimer") {

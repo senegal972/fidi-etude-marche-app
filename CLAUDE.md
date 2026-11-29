@@ -265,6 +265,10 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   n'y entrent** : la changer créerait un second dossier à l'enregistrement.
 - **Changer l'auteur d'un dossier** (administrateur) : bouton « Auteur » / « Attribuer » de `mes-documents.js` → `POST /api/documents
   { action:"attribuer" }`, qui accepte un dossier déjà attribué, sauf s'il appartient à un client public ou si la cible en est un (404 / 400).
+  **Avis en ligne** : `POST /api/avis-store { action:"changer_auteur", ref, proprio?, vers:<e-mail> }` déplace `d/<compte>/<ref>` et ses versions
+  `v/…` (copie d'abord, avis courant en dernier, suppression de la source ensuite ; 409 si le destinataire a déjà cette référence), puis
+  l'écran appelle `attribuer` pour la copie Notion éventuelle. Non couvert : la copie locale de l'avis dans le navigateur de l'ancien auteur
+  (`AvisValeur.lireLocal`) reste sur son poste et peut être remise en ligne sous son nom.
 - Non couvert : les e-mails et la facture restent au nom du compte qui les envoie.
 
 ### Présentation & tarifs — `presentation.js` / `presentation.css` (`FidiPresentation`, `window.Presentation`)

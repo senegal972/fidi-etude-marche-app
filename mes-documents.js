@@ -38,7 +38,7 @@
     ((avis.data && avis.data.documents) || []).forEach(function (d) {
       vus[d.ref] = 1;
       docs.push({ type: 'avis', ref: d.ref, adresse: d.adresse, commune: d.commune, client: d.client, date: d.date || String(d.maj || '').slice(0, 10), valeur: d.valeur_max || d.valeur_min,
-        proprietaire: d.proprietaire || (d.a_moi ? etat.moi.email : ''), nom: d.proprietaire_nom || d.auteur || '', groupe: d.groupe || '', aMoi: !!d.a_moi, modifiable: !!d.a_moi });
+        proprietaire: d.proprietaire || (d.a_moi ? etat.moi.email : ''), nom: d.proprietaire_nom || d.auteur || '', groupe: d.groupe || '', aMoi: !!d.a_moi, modifiable: !!d.a_moi, proprio: d.proprio || '' });
     });
     ((anciens.data && anciens.data.items) || []).forEach(function (m) {
       if (vus[m.ref]) return;
@@ -68,7 +68,7 @@
         (d.verrou ? ' <span class="md-verrou" title="Dossier ' + esc(d.raison || 'envoyé') + ' : suppression interdite"><i class="bi bi-lock-fill"></i></span>' : '') + '</div>' +
         '<div class="md-doc-sous">' + esc([dateFr(d.date), sous, eur(d.valeur)].filter(Boolean).join(' · ')) + '</div></div>' +
       '<div class="md-doc-actions">' +
-        (etat.moi.admin && (d.type === 'etude' || d.ancien) ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-md="attribuer" title="' + (d.proprietaire ? 'Changer l\'auteur de ce dossier' : 'Donner ce dossier à un compte') + '"><i class="bi bi-person-' + (d.proprietaire ? 'gear' : 'plus') + '"></i><span class="md-lbl"> ' + (d.proprietaire ? 'Auteur' : 'Attribuer') + '</span></button>' : '') +
+        (etat.moi.admin ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-md="attribuer" title="' + (d.proprietaire ? 'Changer l\'auteur de ce dossier' : 'Donner ce dossier à un compte') + '"><i class="bi bi-person-' + (d.proprietaire ? 'gear' : 'plus') + '"></i><span class="md-lbl"> ' + (d.proprietaire ? 'Auteur' : 'Attribuer') + '</span></button>' : '') +
         (d.type === 'etude' && d.modifiable && !d.verrou ? '<button type="button" class="btn btn-sm btn-outline-danger" data-md="supprimer" title="Supprimer cette étude" aria-label="Supprimer"><i class="bi bi-trash"></i></button>' : '') +
         '<button type="button" class="btn btn-sm btn-primary" data-md="ouvrir">' + (d.aMoi || etat.moi.admin ? 'Ouvrir' : 'Consulter') + '</button></div></div>';
   }
@@ -176,8 +176,14 @@
         etat.comptes.map(function (u) { return '<option value="' + esc(u.email) + '">' + esc(u.nom || u.email) + (u.reseau ? ' — ' + esc(u.reseau) : '') + '</option>'; }).join('') + '</select>';
       actions.querySelector('select').addEventListener('change', async function () {
         if (!this.value) return;
-        var ra = await poster('/api/documents', { action: 'attribuer', kind: type, ref: ref, email: this.value });
-        if (!ra.ok) { window.alert(ra.data.error || 'Attribution impossible.'); return; }
+        var ra;
+        if (type === 'avis' && !doc.ancien) {
+          // Avis en ligne : il est déplacé, avec ses versions, dans le dossier du compte choisi ; la copie Notion suit si elle existe.
+          this.disabled = true;
+          ra = await poster('/api/avis-store', { action: 'changer_auteur', ref: ref, proprio: doc.aMoi ? '' : doc.proprio, vers: this.value });
+          if (ra.ok) await poster('/api/documents', { action: 'attribuer', kind: 'avis', ref: ref, email: this.value });
+        } else ra = await poster('/api/documents', { action: 'attribuer', kind: type, ref: ref, email: this.value });
+        if (!ra.ok) { this.disabled = false; window.alert(ra.data.error || 'Attribution impossible.'); return; }
         await charger(); afficher();
       });
     }

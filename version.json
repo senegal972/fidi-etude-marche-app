@@ -1,9 +1,10 @@
 {
   "name": "Étude de marché & Avis de valeur — Optimmo Dom",
-  "version": "1.60.2",
-  "build_date": "2026-11-29T13:00:00-04:00",
-  "build_label": "Mes documents : destinataire en bulle de couleur",
+  "version": "1.61.0",
+  "build_date": "2026-11-29T15:00:00-04:00",
+  "build_label": "Changer l'auteur d'un avis de valeur",
   "changelog": [
+    "1.61.0 — Mes documents (administrateur) · le bouton « Auteur » existe aussi pour les avis de valeur : l'avis et toutes ses versions enregistrées, y compris celles déjà remises à un client, passent dans le dossier du compte choisi. Rien n'est écrasé : si ce compte a déjà un avis portant la même référence, le changement est refusé. Jamais vers ou depuis un client public.",
     "1.60.2 — Mes documents · le nom du destinataire d'une étude de marché ou d'un avis de valeur s'affiche dans une bulle de couleur à côté de la référence (couleur d'accent de la charte), puisque la référence ne porte plus ce nom. Un nom long est raccourci sur téléphone.",
     "1.60.1 — Nomenclature · les initiales suivent la façon dont les fiches de compte sont saisies, « Nom Prénom » : Fidi Laura → FILA, Roseau Mirella → ROMI. Un nom écrit en capitales est toujours reconnu comme le nom, où qu'il soit placé (IBENE Fred → IBFR, Esther ZOCLY → ZOES). La version précédente lisait « Prénom Nom » et inversait les initiales des fiches sans capitales.",
     "1.60.0 — Étude de marché · la référence est fixée une fois pour toutes à la création : elle ne contient plus le nom du destinataire et ne change plus quand on le modifie, ni à la réouverture, ni à la réimpression. Nouveau format : jour, code de la commune et quatre caractères propres au bien et au compte (deux études du même jour dans la même commune ne se confondent plus). Les études déjà enregistrées gardent leur référence actuelle. Mes documents (administrateur) · bouton « Auteur » sur chaque étude : change le compte auteur d'un dossier déjà attribué, en plus de l'attribution des dossiers sans compte ; jamais vers ou depuis un client public.",
