@@ -300,6 +300,11 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   type » de sa fiche (`Template` dans Notion) ; sans profil ou administrateur : tout est visible. **Tout nouveau bloc de résultats doit avoir une
   clé dans `MODULES` et une étiquette** (`data-flag="<clé>"` dans le HTML, ou `TAG_BY_ID` de `FidiFlags`) — vérifié par le test.
   Le masquage est fait dans le navigateur (`FidiFlags.apply`) ; côté serveur, seules les routes qui appellent `assertModule` refusent le module.
+- **Tous les profils se modifient et se suppriment, sauf `complet`** (`PROFIL_REPLI`, fixe). `profilsEffectifs(lignes)` (pur, testé) : un profil
+  d'origine est remplacé par la ligne de la base portant son slug, et retiré si cette ligne porte `Flags = {"__supprime":true}`. `save` : une seule
+  ligne par slug. `delete { slug }` : archive (profil personnalisé) ou marque (profil d'origine), puis **rattache les comptes** dont « Template »
+  vaut ce slug à `complet` → `{ rattaches, echecs }`. Un slug inconnu vaut de toute façon tous les modules (`flagsForSlug` → `null`).
+  Tests : `tests/profils-gestion.test.mjs`. L'ancienne fenêtre `Templates` d'`index.html` n'est plus le chemin d'usage.
 
 ### Entreprises installées autour du bien — `entreprises-proches.js`
 - Option `optEntreprise` cochée **sans** SIREN ni nom : `lancerAnalyse()` appelle `FidiEntreprisesProches.charger(data.localisation)` →

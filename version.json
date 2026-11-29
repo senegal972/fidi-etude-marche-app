@@ -1,9 +1,10 @@
 {
   "name": "Étude de marché & Avis de valeur — Optimmo Dom",
-  "version": "1.61.1",
-  "build_date": "2026-11-29T17:00:00-04:00",
-  "build_label": "Avis transmis : copie locale retirée",
+  "version": "1.62.0",
+  "build_date": "2026-11-29T19:00:00-04:00",
+  "build_label": "Profils modifiables et supprimables",
   "changelog": [
+    "1.62.0 — Mon compte → Profils & modules · tous les profils se modifient (nom, modules cochés) et se suppriment, y compris « Banque » et « Bureau d'études / Promoteur » qui étaient en lecture seule. Seul le profil complet reste fixe : il donne accès à tous les modules. À la suppression d'un profil, les comptes qui le portaient sont rattachés automatiquement au profil complet ; l'écran annonce combien avant de supprimer, puis combien ont été rattachés.",
     "1.61.1 — Avis de valeur · quand un avis change d'auteur, la copie restée sur les postes de l'ancien auteur est retirée : tout de suite sur le poste où le changement est fait, et à la connexion suivante sur ses autres postes. Le serveur refuse en outre qu'un ancien poste remette cet avis en ligne sous l'ancien nom. Si l'ancien auteur veut établir un nouvel avis sous la même référence, l'application le lui demande à l'enregistrement.",
     "1.61.0 — Mes documents (administrateur) · le bouton « Auteur » existe aussi pour les avis de valeur : l'avis et toutes ses versions enregistrées, y compris celles déjà remises à un client, passent dans le dossier du compte choisi. Rien n'est écrasé : si ce compte a déjà un avis portant la même référence, le changement est refusé. Jamais vers ou depuis un client public.",
     "1.60.2 — Mes documents · le nom du destinataire d'une étude de marché ou d'un avis de valeur s'affiche dans une bulle de couleur à côté de la référence (couleur d'accent de la charte), puisque la référence ne porte plus ce nom. Un nom long est raccourci sur téléphone.",
