@@ -266,6 +266,9 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `FIDI-EM-<AAAAMMJJ>-<code commune>-<4 caractères>` (empreinte de l'adresse, du type, des coordonnées et du compte) — et la pose sur `d`.
   `reopenEtude` pose `d.__ref` = référence enregistrée (anciens formats avec destinataire compris). **Ni le destinataire ni la date du jour
   n'y entrent** : la changer créerait un second dossier à l'enregistrement.
+  **Étude rouverte puis relancée** : `reopenEtude` pose `window.__fidiEtudeRouverte = { ref, citycode, auteur, auteurEmail }` ; `lancerAnalyse`
+  reporte `__ref`, `__auteur`, `__auteurEmail` sur les nouvelles données si la commune est la même, sinon l'oublie ; « Nouvelle étude »
+  (`saisie.js`) l'efface. La relance écrase donc le contenu du dossier d'origine à l'enregistrement.
 - **Changer l'auteur d'un dossier** (administrateur) : bouton « Auteur » / « Attribuer » de `mes-documents.js` → `POST /api/documents
   { action:"attribuer" }`, qui accepte un dossier déjà attribué, sauf s'il appartient à un client public ou si la cible en est un (404 / 400).
   **Avis en ligne** : `POST /api/avis-store { action:"changer_auteur", ref, proprio?, vers:<e-mail> }` déplace `d/<compte>/<ref>` et ses versions

@@ -1949,6 +1949,11 @@ async function lancerAnalyse(){
     const data = await resp.json();
     const perimetre = document.getElementById('selectPerimetre').value;
     if(window.Compte && data.recherches_utilisees != null) Compte.setRecherches(data.recherches_utilisees);
+    // Étude rouverte puis relancée (« Modifier ») : elle garde sa référence et son auteur, donc son dossier — tant qu'elle reste dans la
+    // même commune (le code de la commune fait partie de la référence). Autre commune, ou « Nouvelle étude » : une étude neuve.
+    { const er = window.__fidiEtudeRouverte, cc = String((data.localisation && data.localisation.citycode) || '');
+      if(er && er.ref && cc && cc === String(er.citycode || '')){ data.__ref = er.ref; data.__auteur = er.auteur || ''; data.__auteurEmail = er.auteurEmail || ''; }
+      else window.__fidiEtudeRouverte = null; }
     renderResults(data);
     // Expose les résultats de l'étude au module Avis de valeur (pré-remplissage)
     window.__fidiData = data;
@@ -2686,6 +2691,8 @@ async function reopenEtude(ref){
     } catch(e){}
     window.__fidiData = d;
     window.__fidiInputs = inputs;
+    // Retenue pour une relance depuis « Modifier » : même référence, même auteur (voir lancerAnalyse).
+    window.__fidiEtudeRouverte = { ref: String(ref || ''), citycode: String((d.localisation && d.localisation.citycode) || ''), auteur: d.__auteur || '', auteurEmail: d.__auteurEmail || '' };
     window.__fidiDecotesHidden = undefined; // l'affichage de l'étude précédente ne se reporte pas
     document.getElementById('init-panel').classList.add('d-none');
     document.getElementById('loading-panel').classList.add('d-none');

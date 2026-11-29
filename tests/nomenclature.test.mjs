@@ -84,3 +84,20 @@ test("référence d'une étude : fixée une fois, sans destinataire ; la référ
   assert.equal(etudeRef({ __ref: "FIDI-EM-20261120-DUPONT-97213" }, { destinataire: "Autre" }), "FIDI-EM-20261120-DUPONT-97213", "ancienne référence conservée");
   assert.match(html, /d\.__ref = String\(ref \|\| ''\) \|\| undefined/);
 });
+
+test("étude rouverte puis relancée : même référence et même auteur dans la même commune ; neuve sinon", () => {
+  const html = lire("index.html");
+  const i = html.indexOf("{ const er = window.__fidiEtudeRouverte, cc ="), j = html.indexOf("renderResults(data);", i);
+  assert.ok(i > 0 && j > i);
+  const reprise = new Function("window", "data", html.slice(i, j) + "; return data;");
+  const w = { __fidiEtudeRouverte: { ref: "FIDI-EM-20261120-DUPONT-97213", citycode: "97213", auteur: "Fidi Laura", auteurEmail: "laura@exemple.fr" } };
+  const meme = reprise(w, { localisation: { citycode: "97213" } });
+  assert.deepEqual([meme.__ref, meme.__auteur, meme.__auteurEmail], ["FIDI-EM-20261120-DUPONT-97213", "Fidi Laura", "laura@exemple.fr"]);
+  assert.ok(w.__fidiEtudeRouverte, "une seconde relance garde encore la référence");
+  const autre = reprise(w, { localisation: { citycode: "97209" } });
+  assert.equal(autre.__ref, undefined, "autre commune : étude neuve");
+  assert.equal(w.__fidiEtudeRouverte, null);
+  assert.equal(reprise({ __fidiEtudeRouverte: null }, { localisation: { citycode: "97213" } }).__ref, undefined, "étude jamais rouverte : référence neuve");
+  assert.ok(html.indexOf("{ const er = window.__fidiEtudeRouverte") < html.indexOf("planifierSauvegardeEtude(); // sauvegarde automatique"), "posée avant l'enregistrement automatique");
+  assert.match(lire("saisie.js"), /reset\(\);\s*window\.__fidiEtudeRouverte = null;/);
+});
