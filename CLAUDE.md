@@ -268,7 +268,13 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   n'y entrent** : la changer créerait un second dossier à l'enregistrement.
   **Étude rouverte puis relancée** : `reopenEtude` pose `window.__fidiEtudeRouverte = { ref, citycode, auteur, auteurEmail }` ; `lancerAnalyse`
   reporte `__ref`, `__auteur`, `__auteurEmail` sur les nouvelles données si la commune est la même, sinon l'oublie ; « Nouvelle étude »
-  (`saisie.js`) l'efface. La relance écrase donc le contenu du dossier d'origine à l'enregistrement.
+  (`saisie.js`) l'efface. La relance écrase le contenu du dossier d'origine à l'enregistrement — après en avoir gardé une copie :
+- **Versions d'une étude** — `etude-versions.mjs` (`/api/etude-versions`, Blobs `fidi-etudes-versions`, clé `v/<référence>/<horodatage>`, `VERSIONS_MAX` = 10)
+  et `etude-versions.js` (`FidiEtudeVersions`). `lancerAnalyse` dépose `{ data, inputs }` de l'écran (`garder(ref, copie, 'relance')`) quand la
+  référence est conservée ; tuile `#btnVersionsEtude` (visible s'il y a des copies, `actualiser(ref)`), fenêtre `#evModal`. « Voir » passe par
+  `reopenEtude(ref, fourni)` et pose `d.__versionAncienne` ; `saveEtudeCloud` garde alors d'abord la version actuelle (`garderActuelle`, motif
+  `reprise`) et n'enregistre jamais une copie revue en automatique. Droits = ceux du dossier (`accesDossier` : voir / modifier), 404 identique à
+  une étude absente. Le résumé de la liste est lu dans la copie (`resumeVersion`). Tests : `tests/etude-versions.test.mjs`.
 - **Changer l'auteur d'un dossier** (administrateur) : bouton « Auteur » / « Attribuer » de `mes-documents.js` → `POST /api/documents
   { action:"attribuer" }`, qui accepte un dossier déjà attribué, sauf s'il appartient à un client public ou si la cible en est un (404 / 400).
   **Avis en ligne** : `POST /api/avis-store { action:"changer_auteur", ref, proprio?, vers:<e-mail> }` déplace `d/<compte>/<ref>` et ses versions

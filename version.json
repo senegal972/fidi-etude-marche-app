@@ -1,9 +1,10 @@
 {
   "name": "Étude de marché & Avis de valeur — Optimmo Dom",
-  "version": "1.63.1",
-  "build_date": "2026-11-30T09:00:00-04:00",
-  "build_label": "Étude rouverte relancée : même référence",
+  "version": "1.64.0",
+  "build_date": "2026-11-30T11:00:00-04:00",
+  "build_label": "Versions d'une étude gardées avant relance",
   "changelog": [
+    "1.64.0 — Étude de marché · avant chaque relance d'une étude rouverte, ce qui était à l'écran est gardé en copie (dix copies au plus par étude). Une tuile « Versions » apparaît dans le bandeau de l'étude dès qu'il y en a : on y voit la date, l'auteur de la relance, l'adresse, la surface et l'estimation de chaque copie ; « Voir » l'affiche à l'écran, « Sauvegarder » la remet à la place de la version actuelle — qui est elle-même gardée avant d'être remplacée. Les droits sont ceux du dossier : voir une copie suppose de pouvoir voir l'étude, en garder ou en supprimer une de pouvoir la modifier.",
     "1.63.1 — Étude de marché · une étude rouverte, corrigée par « Modifier » puis relancée, garde sa référence et son auteur : elle met à jour son dossier au lieu d'en créer un second. Cela vaut tant que l'étude reste dans la même commune (le code de la commune fait partie de la référence) ; une autre commune, ou le bouton « Nouvelle étude », donne une étude neuve avec sa propre référence.",
     "1.63.0 — Mon compte · le super-administrateur peut confier à un utilisateur une ou deux rubriques qu'il était seul à avoir : « Gestion des comptes » et « Facturation » (deux cases dans la fiche du compte). Gestion des comptes : créer un compte collaborateur ou de test, modifier nom et groupe, bloquer ou débloquer, renvoyer l'e-mail de bienvenue, régénérer un mot de passe, copier un lien d'inscription — sans crédits, accès illimité, grille, rôle, écosystème, profil ni suppression, et jamais sur un administrateur, un autre délégué ou un client public. Facturation : voir les factures du cercle interne, enregistrer un paiement, relancer, tenir les fiches contact — sans avoir, suppression, changement de compte ni réglages. Statistiques, Assistance, Profils & modules et Grille tarifaire restent à l'administrateur. Les limites sont appliquées par le serveur ; l'écran n'affiche que ce qui est permis.",
     "1.62.1 — Étude de marché · à la réouverture d'une étude, la rubrique « Bien étudié » retrouve ce qui avait servi à la lancer : l'adresse, ou la commune, la section et le numéro de parcelle (avec les parcelles supplémentaires), ainsi que la nature du bien, la surface et le périmètre. « Modifier » permet alors de corriger et de relancer. Rien n'est relancé automatiquement : une analyse consomme un essai.",

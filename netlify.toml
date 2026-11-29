@@ -558,3 +558,8 @@
   for = "/manifest.webmanifest"
   [headers.values]
     Content-Type = "application/manifest+json; charset=utf-8"
+
+[[redirects]]
+  from   = "/api/etude-versions"
+  to     = "/.netlify/functions/etude-versions"
+  status = 200

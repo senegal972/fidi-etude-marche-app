@@ -311,6 +311,7 @@
     if (window.FidiGuard) window.FidiGuard.setClean();
     reset();
     window.__fidiEtudeRouverte = null; // une nouvelle étude ne reprend pas la référence de celle qui était rouverte
+    if (window.FidiEtudeVersions) window.FidiEtudeVersions.actualiser('');
     $('results-panel').classList.add('d-none');
     $('init-panel').classList.remove('d-none');
     var dd = $('ddResultsWrap'); if (dd) dd.classList.add('d-none');

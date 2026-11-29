@@ -716,7 +716,10 @@ body.map-fs-on{overflow:hidden;}
               <i class="bi bi-printer"></i><b>Imprimer</b><small>Ou PDF rapide</small></button>
             <button type="button" class="ea-tuile" id="btnActualiserEtude" onclick="actualiserEtude()" title="Recalcule règlement PLU, constructibilité et enrichissements avec la dernière version — ne sauvegarde pas">
               <i class="bi bi-arrow-clockwise"></i><b>Actualiser</b><small>Recalculer l'étude</small></button>
+            <button type="button" class="ea-tuile d-none" id="btnVersionsEtude" onclick="FidiEtudeVersions.ouvrir()" title="Copies gardées avant chaque relance de cette étude">
+              <i class="bi bi-clock-history"></i><b>Versions</b><small>Copies gardées</small></button>
           </div>
+          <p class="ev-bandeau d-none" id="evBandeau" role="status"></p>
         </section>
       </div>
     </div>
@@ -1952,8 +1955,11 @@ async function lancerAnalyse(){
     // Étude rouverte puis relancée (« Modifier ») : elle garde sa référence et son auteur, donc son dossier — tant qu'elle reste dans la
     // même commune (le code de la commune fait partie de la référence). Autre commune, ou « Nouvelle étude » : une étude neuve.
     { const er = window.__fidiEtudeRouverte, cc = String((data.localisation && data.localisation.citycode) || '');
-      if(er && er.ref && cc && cc === String(er.citycode || '')){ data.__ref = er.ref; data.__auteur = er.auteur || ''; data.__auteurEmail = er.auteurEmail || ''; }
-      else window.__fidiEtudeRouverte = null; }
+      if(er && er.ref && cc && cc === String(er.citycode || '')){ data.__ref = er.ref; data.__auteur = er.auteur || ''; data.__auteurEmail = er.auteurEmail || '';
+        // Ce qui était à l'écran est gardé avant d'être remplacé (etude-versions.js) : la relance ne fait rien perdre.
+        const avant = window.__fidiData;
+        if(avant && avant.__ref === er.ref && window.FidiEtudeVersions) FidiEtudeVersions.garder(er.ref, { data: avant, inputs: window.__fidiInputs || {} }, 'relance');
+      } else { window.__fidiEtudeRouverte = null; if(window.FidiEtudeVersions) FidiEtudeVersions.actualiser(''); } }
     renderResults(data);
     // Expose les résultats de l'étude au module Avis de valeur (pré-remplissage)
     window.__fidiData = data;
@@ -2548,6 +2554,11 @@ async function saveEtudeCloud(auto){
   const d = window.__fidiData, inputs = window.__fidiInputs || {};
   if(!d){ if(!auto) alert('Lancez une analyse avant de sauvegarder.'); return; }
   clearTimeout(_etudeAutoTimer);
+  // Une copie revue va prendre la place de la version actuelle : celle-ci est d'abord gardée (jamais en enregistrement automatique).
+  if(d.__versionAncienne && d.__ref && window.FidiEtudeVersions){
+    if(auto) return;
+    await FidiEtudeVersions.garderActuelle(d.__ref); delete d.__versionAncienne;
+  }
   // En automatique, le bouton n'est pas touché : seul le témoin à côté change.
   const btn = auto ? null : document.getElementById('btnSaveEtude');
   const orig = btn ? btn.innerHTML : '';
@@ -2672,10 +2683,10 @@ async function supprimerEtude(ref, btn){
   }catch(e){ alert('Suppression impossible : ' + e.message); if(btn){btn.innerHTML=orig;btn.disabled=false;} }
 }
 
-async function reopenEtude(ref){
+// fourni : contenu déjà lu (copie gardée avant une relance, etude-versions.js) — sinon l'étude est lue dans les dossiers.
+async function reopenEtude(ref, fourni){
   try{
-    const r = await fetch('/api/notion-get?kind=etude&ref='+encodeURIComponent(ref));
-    const j = await r.json();
+    const j = fourni || await (await fetch('/api/notion-get?kind=etude&ref='+encodeURIComponent(ref))).json();
     if(!j || !j.data){ alert('Étude introuvable.'); return; }
     const stored = j.data;
     const d = stored.data || stored; // rétro-compat
@@ -2699,6 +2710,8 @@ async function reopenEtude(ref){
     renderResults(d);
     // Le formulaire « Bien étudié » retrouve l'adresse ou la référence cadastrale de l'étude (avant les parcelles supplémentaires).
     try { fidiSaisieDepuisEtude(inputs, d); } catch(e){}
+    // Copies gardées avant les relances de cette étude : la tuile « Versions » apparaît s'il y en a.
+    try { if(window.FidiEtudeVersions && !fourni) FidiEtudeVersions.actualiser(String(ref || '')); } catch(e){}
     // Réhydrate les parcelles terrain multiples (perdues au rechargement) → carte + total + estimation.
     try { rehydrateTerrainParcelles(d); renderSearchParcelles(); } catch(e){}
     // Fiche descriptive du bien et valorisation enregistrées avec l'étude (valorisation.js).
@@ -6647,6 +6660,7 @@ function copyShareUrl(){
 <script src="/compte-bienvenue.js" defer></script>
 <script src="/compte-profils.js" defer></script>
 <script src="/etude-actions.js" defer></script>
+<script src="/etude-versions.js" defer></script>
 <script src="/valorisation.js" defer></script>
 <script src="/mes-documents.js" defer></script>
 <script src="/assistance.js" defer></script>
