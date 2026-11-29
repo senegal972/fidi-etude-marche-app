@@ -1988,13 +1988,20 @@ async function lancerAnalyse(){
 // ─── Rendu des résultats ──────────────────────────────────────────────────────
 // ─── Sauvegarde / réouverture des études (Notion) ────────────────────────────
 function etudeRef(d, inputs){
-  const cc = (d.localisation && d.localisation.citycode) || 'XXXXX';
-  // Jour de l'étude : fixé à sa création (ou repris de la référence enregistrée à la réouverture), jamais recalculé à la réimpression.
-  let day = d && d.__refJour;
-  if(!/^\d{8}$/.test(day || '')){ day = new Date().toISOString().slice(0,10).replace(/-/g,''); if(d) d.__refJour = day; }
-  const destRaw = (inputs.destinataire || (document.getElementById('inputDestinataire') && document.getElementById('inputDestinataire').value) || '').trim();
-  const dest = destRaw ? destRaw.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,25) : '';
-  return 'FIDI-EM-' + day + (dest ? '-'+dest : '') + '-' + cc;
+  // Référence FIXE : calculée une fois pour une étude neuve (jour, commune, empreinte du bien et du compte), puis conservée ; à la
+  // réouverture, c'est la référence enregistrée (reopenEtude). Ni le destinataire ni le jour d'impression n'y entrent : elle ne change plus.
+  if(d && d.__ref) return d.__ref;
+  inputs = inputs || {};
+  const loc = (d && d.localisation) || {}, cc = loc.citycode || 'XXXXX';
+  const day = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  const arrondi = (v)=> v==null ? '' : Number(v).toFixed(5);
+  let moi = ''; try { moi = String(window.Compte.state.user.email || '').toLowerCase(); } catch(e){}
+  const texte = [inputs.adresse || loc.label || '', (d && d.type_bien) || inputs.typeBien || '', arrondi(loc.lat), arrondi(loc.lon), moi].join('|');
+  let h = 5381;
+  for(let i=0;i<texte.length;i++) h = ((h<<5)+h+texte.charCodeAt(i)) & 0x7fffffff;
+  const ref = 'FIDI-EM-' + day + '-' + cc + '-' + ('0000' + (h>>>0).toString(36).toUpperCase()).slice(-4);
+  if(d) d.__ref = ref;
+  return ref;
 }
 
 // ── Base clients partagée (localStorage — même clé que module Avis) ────────
@@ -2641,8 +2648,8 @@ async function reopenEtude(ref){
     if(!j || !j.data){ alert('Étude introuvable.'); return; }
     const stored = j.data;
     const d = stored.data || stored; // rétro-compat
-    // La référence garde le jour de création de l'étude : rouvrir ou réimprimer un autre jour ne la change pas.
-    { const mj = /^FIDI-EM-(\d{8})(?:-|$)/.exec(String(ref || '')); if(mj) d.__refJour = mj[1]; else delete d.__refJour; }
+    // La référence ne change plus : rouvrir, réimprimer ou changer de destinataire garde la même, donc le même dossier.
+    d.__ref = String(ref || '') || undefined; // la référence enregistrée est gardée telle quelle (anciens formats compris)
     const inputs = stored.inputs || {};
     // Étude d'un autre compte : initiales de l'auteur dans la référence, et document à son identité (société, logo, couleurs).
     try {

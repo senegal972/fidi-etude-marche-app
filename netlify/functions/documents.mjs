@@ -11,7 +11,7 @@
 //                                                  → { faites, restantes } ; à rappeler tant que restantes > 0
 import { DB, P, hasToken, updatePage, ensureProperty, queryDatabase } from "./_notion.mjs";
 import { authResp, currentUser } from "./_auth.mjs";
-import { lecteurDe, chargerComptes, assainirPartage, memeGroupe, pageParRef, colonneProprietaire, PROP_PROPRIETAIRE, LIBELLE_PARTAGE } from "./_documents.mjs";
+import { lecteurDe, chargerComptes, assainirPartage, memeGroupe, pageParRef, proprietaireDePage, peutVoir, colonneProprietaire, PROP_PROPRIETAIRE, LIBELLE_PARTAGE } from "./_documents.mjs";
 
 // Écrit le réglage de partage d'un compte (page Notion du compte). Utilisé aussi par la console d'administration.
 export async function ecrirePartage(pageId, valeur) {
@@ -59,6 +59,11 @@ export const handler = async (event) => {
         ? ((await queryDatabase(base, { filter: { property: "Numéro", title: { equals: ref } }, page_size: 1 })).results || [])[0] || null
         : await pageParRef(base, ref);
       if (!page) return authResp(404, { error: "Dossier introuvable : " + ref });
+      // Dossier déjà attribué : l'administrateur peut en changer l'auteur, sauf s'il appartient à un client public (il n'y a pas accès).
+      const actuel = proprietaireDePage(page), cpt = actuel ? comptes.find((c) => c.email === actuel) : null;
+      if (cpt && !peutVoir(moi, cpt)) return authResp(404, { error: "Dossier introuvable : " + ref });
+      const dest = comptes.find((c) => c.email === cible);
+      if (actuel && actuel !== cible && !peutVoir(moi, dest)) return authResp(400, { error: "Ce dossier ne peut pas être donné à un client public." });
       await updatePage(page.id, { [PROP_PROPRIETAIRE]: P.text(cible) });
       return authResp(200, { ok: true, ref, proprietaire: cible });
     }

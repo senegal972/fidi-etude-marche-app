@@ -26,7 +26,7 @@ test("référence affichée : seul le préfixe change, et seulement pour une ét
 });
 
 test("la clé enregistrée ne change pas : les références sont toujours fabriquées en FIDI-EM / FIDI-AV", () => {
-  assert.match(lire("index.html"), /return 'FIDI-EM-' \+ day/);
+  assert.match(lire("index.html"), /const ref = 'FIDI-EM-' \+ day/);
   assert.match(lire("avis-valeur.js"), /return 'FIDI-AV-' \+ hashStr\(k\)/);
 });
 
@@ -67,15 +67,18 @@ test("branchements : étude et avis d'un autre compte chargent la charte de leur
   assert.match(lire("marque.js"), /'Réalisé par ' \+ auteur \+ ' — édité le '/);
 });
 
-test("référence d'une étude : le jour est celui de sa création, repris à la réouverture", () => {
+test("référence d'une étude : fixée une fois, sans destinataire ; la référence enregistrée est gardée à la réouverture", () => {
   const html = lire("index.html");
   const src = html.slice(html.indexOf("function etudeRef(d, inputs){"), html.indexOf("// ── Base clients partagée"));
-  const etudeRef = new Function("document", src + "; return etudeRef;")({ getElementById: () => null });
-  const d = { localisation: { citycode: "97213" }, __refJour: "20261120" };
-  assert.equal(etudeRef(d, { destinataire: "Dupont" }), "FIDI-EM-20261120-DUPONT-97213", "réimpression : jour d'origine");
-  const neuve = { localisation: { citycode: "97209" } };
-  const r = etudeRef(neuve, {});
-  assert.match(r, /^FIDI-EM-\d{8}-97209$/);
-  assert.equal(neuve.__refJour, r.slice(8, 16), "étude neuve : le jour est fixé au premier calcul");
-  assert.match(html, /exec\(String\(ref \|\| ''\)\); if\(mj\) d\.__refJour = mj\[1\]/);
+  const fabrique = (email) => new Function("window", "document", src + "; return etudeRef;")({ Compte: { state: { user: { email } } } }, { getElementById: () => null });
+  const etudeRef = fabrique("laura@exemple.fr");
+  const d = { localisation: { citycode: "97213", label: "12 rue des Flamboyants", lat: 14.6, lon: -61.05 }, type_bien: "maison" };
+  const r = etudeRef(d, { destinataire: "Dupont" });
+  assert.match(r, /^FIDI-EM-\d{8}-97213-[0-9A-Z]{4}$/, "ni destinataire ni autre élément variable");
+  assert.equal(etudeRef(d, { destinataire: "Martin" }), r, "changer de destinataire ne change pas la référence");
+  assert.equal(etudeRef({ ...d, __ref: undefined }, {}), r, "même bien, même compte, même jour : même dossier");
+  assert.notEqual(etudeRef({ ...d, __ref: undefined, localisation: { ...d.localisation, label: "3 rue Victor Hugo", lat: 14.61 } }, {}), r, "autre bien de la commune : autre dossier");
+  assert.notEqual(fabrique("fred@exemple.fr")({ ...d, __ref: undefined }, {}), r, "autre compte : autre dossier");
+  assert.equal(etudeRef({ __ref: "FIDI-EM-20261120-DUPONT-97213" }, { destinataire: "Autre" }), "FIDI-EM-20261120-DUPONT-97213", "ancienne référence conservée");
+  assert.match(html, /d\.__ref = String\(ref \|\| ''\) \|\| undefined/);
 });

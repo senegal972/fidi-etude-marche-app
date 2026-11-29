@@ -68,7 +68,7 @@
         (d.verrou ? ' <span class="md-verrou" title="Dossier ' + esc(d.raison || 'envoyé') + ' : suppression interdite"><i class="bi bi-lock-fill"></i></span>' : '') + '</div>' +
         '<div class="md-doc-sous">' + esc([dateFr(d.date), sous, eur(d.valeur)].filter(Boolean).join(' · ')) + '</div></div>' +
       '<div class="md-doc-actions">' +
-        (etat.moi.admin && !d.proprietaire && d.type === 'etude' || etat.moi.admin && !d.proprietaire && d.ancien ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-md="attribuer" title="Donner ce dossier à un compte"><i class="bi bi-person-plus"></i><span class="md-lbl"> Attribuer</span></button>' : '') +
+        (etat.moi.admin && (d.type === 'etude' || d.ancien) ? '<button type="button" class="btn btn-sm btn-outline-secondary" data-md="attribuer" title="' + (d.proprietaire ? 'Changer l\'auteur de ce dossier' : 'Donner ce dossier à un compte') + '"><i class="bi bi-person-' + (d.proprietaire ? 'gear' : 'plus') + '"></i><span class="md-lbl"> ' + (d.proprietaire ? 'Auteur' : 'Attribuer') + '</span></button>' : '') +
         (d.type === 'etude' && d.modifiable && !d.verrou ? '<button type="button" class="btn btn-sm btn-outline-danger" data-md="supprimer" title="Supprimer cette étude" aria-label="Supprimer"><i class="bi bi-trash"></i></button>' : '') +
         '<button type="button" class="btn btn-sm btn-primary" data-md="ouvrir">' + (d.aMoi || etat.moi.admin ? 'Ouvrir' : 'Consulter') + '</button></div></div>';
   }

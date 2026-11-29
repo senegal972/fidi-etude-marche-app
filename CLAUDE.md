@@ -259,9 +259,12 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `avis-dossiers.js` à l'ouverture) ; `Marque.document(clé)`, `nomDoc(clé)`, `enTeteDoc(date, clé)` et `recolorer(html, { contexte:clé })` prennent
   alors la charte de l'auteur (sans clé : l'étude affichée). `Marque.mentionEdition(clé, nomAuteur)` → « Réalisé par … — édité le … par … (société) »,
   seulement si celui qui édite n'est pas l'auteur (couverture du rapport, bloc de titre de l'avis). Tests : `tests/nomenclature.test.mjs`.
-- **Jour de la référence d'une étude** : `etudeRef(d, inputs)` lit `d.__refJour` (AAAAMMJJ), fixé au premier calcul d'une étude neuve et repris de
-  la référence enregistrée par `reopenEtude` : réimprimer ou ré-enregistrer un autre jour garde la même référence (donc le même dossier Notion).
-  Le destinataire fait toujours partie de la référence : le changer après coup en produit une autre.
+- **Référence d'une étude : fixe.** `etudeRef(d, inputs)` rend `d.__ref` s'il existe ; sinon il la calcule une fois —
+  `FIDI-EM-<AAAAMMJJ>-<code commune>-<4 caractères>` (empreinte de l'adresse, du type, des coordonnées et du compte) — et la pose sur `d`.
+  `reopenEtude` pose `d.__ref` = référence enregistrée (anciens formats avec destinataire compris). **Ni le destinataire ni la date du jour
+  n'y entrent** : la changer créerait un second dossier à l'enregistrement.
+- **Changer l'auteur d'un dossier** (administrateur) : bouton « Auteur » / « Attribuer » de `mes-documents.js` → `POST /api/documents
+  { action:"attribuer" }`, qui accepte un dossier déjà attribué, sauf s'il appartient à un client public ou si la cible en est un (404 / 400).
 - Non couvert : les e-mails et la facture restent au nom du compte qui les envoie.
 
 ### Présentation & tarifs — `presentation.js` / `presentation.css` (`FidiPresentation`, `window.Presentation`)
