@@ -5,7 +5,9 @@ Déployée sur Netlify. Toutes les valeurs chiffrées « métier » sont des **h
 
 ## Endpoints (Netlify Functions → `/api/*`)
 
-Les redirections `/api/<nom>` sont déclarées dans `netlify.toml`.
+Les redirections `/api/<nom>` sont déclarées dans `netlify.toml`, **avant la règle générale `/*`** (la première règle qui correspond l'emporte :
+une redirection ajoutée en fin de fichier laisse la route servie par la page d'accueil — incident de la 1.64.0). Après toute nouvelle route,
+vérifier en production qu'elle répond 401 sans session.
 
 ### Avis de valeur v2
 - `GET /api/territoire?insee=|cp=|all=1` — profil territorial (droits de mutation, notaire, TVA honoraires,

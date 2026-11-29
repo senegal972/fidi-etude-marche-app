@@ -67,7 +67,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.62.1 | 2026-11-29 | Claude Code (cloud) | Étude rouverte : « Bien étudié » retrouve l'adresse ou la référence cadastrale | `5f2dc0e` |
 | 1.63.0 | 2026-11-29 | Claude Code (cloud) | Fonctions confiées : gestion des comptes et facturation délégables par le super-administrateur, limites côté serveur | `646f1ee` |
 | 1.63.1 | 2026-11-30 | Claude Code (cloud) | Étude rouverte puis relancée : même référence et même auteur (même commune) | `f674cc9` |
-| 1.64.0 | 2026-11-30 | Claude Code (cloud) | Versions d'une étude : copie gardée avant chaque relance, tuile « Versions », reprise d'une copie | (ce commit) |
+| 1.64.0 | 2026-11-30 | Claude Code (cloud) | Versions d'une étude : copie gardée avant chaque relance, tuile « Versions », reprise d'une copie | `87e5f0e` |
+| 1.64.1 | 2026-11-30 | Claude Code (cloud) | Correction : redirection de /api/etude-versions placée avant la règle générale | (ce commit) |
 
 ## État des branches au 2026-11-16
 

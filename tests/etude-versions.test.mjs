@@ -71,4 +71,7 @@ test("route : session vérifiée avant tout, droits lus sur le dossier Notion, r
   assert.ok(js.indexOf('if (!me) return authResp(401') < js.indexOf("getNamedStore(event"));
   assert.match(js, /accesDossier\(lecteur, page\)/);
   assert.match(lire("netlify.toml"), /from\s+= "\/api\/etude-versions"/);
+  // La première règle qui correspond l'emporte : la redirection doit précéder toute règle générale (incident de la 1.64.0 : route servie par la page d'accueil).
+  const toml = lire("netlify.toml"), ici = toml.indexOf('from   = "/api/etude-versions"');
+  for (const generale of ['"/api/*"', '"/*"']) { const g = toml.search(new RegExp('from\\s*=\\s*' + generale.replace(/[*/]/g, "\\$&"))); assert.ok(g < 0 || ici < g, "redirection placée après la règle " + generale); }
 });
