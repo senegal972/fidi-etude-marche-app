@@ -76,9 +76,21 @@
     try { localStorage.setItem(CLE_SYNC + ref, JSON.stringify(Object.assign(lireSync(ref), patch))); } catch (e) {}
   }
 
-  function enregistrer(ref, data, resume, version) {
+  // Avis transmis à un autre compte (changement d'auteur) : la copie restée sur ce poste est retirée, sinon elle serait remise en
+  // ligne sous l'ancien nom. Rend les références retirées.
+  function purgerTransferes(liste) {
+    var faits = [];
+    (liste || []).forEach(function (t) {
+      try { if (t && t.ref && window.AvisValeur && window.AvisValeur.lireLocal(t.ref)) { window.AvisValeur.supprimerLocal(t.ref); faits.push(t.ref); } } catch (e) {}
+    });
+    return faits;
+  }
+  function verifierTransferes() { return appel('GET', { transferes: 1 }).then(function (r) { return r.ok ? purgerTransferes(r.transferes) : []; }); }
+
+  // options.recreer : l'ancien auteur établit volontairement un nouvel avis sous une référence qu'il a transmise.
+  function enregistrer(ref, data, resume, version, options) {
     ecrireSync(ref, { attente: true });
-    return appel('POST', null, { action: 'enregistrer', ref: ref, data: data, resume: resume, version: version || undefined })
+    return appel('POST', null, { action: 'enregistrer', ref: ref, data: data, resume: resume, version: version || undefined, recreer: options && options.recreer ? true : undefined })
       .then(function (r) {
         if (r.ok) ecrireSync(ref, { attente: false, enLigne: r.maj });
         return r;
@@ -140,6 +152,7 @@
       .then(function (r) { return r.ok ? r.json() : {}; }).then(function (j) { return (j && j.items) || []; }).catch(function () { return []; });
     return Promise.all([appel('GET', { liste: 1 }), anciens]).then(function (res) {
       var enLigne = res[0], notion = res[1];
+      if (purgerTransferes(enLigne.transferes).length) locaux = avisLocaux();
       var parCle = {}, docs = [];
       var cle = function (ref, proprio) { return (proprio || '') + '|' + ref; };
       etat.admin = !!enLigne.admin;
@@ -186,7 +199,9 @@
         var data = window.AvisValeur.lireLocal(d.ref);
         if (!data) return null;
         return enregistrer(d.ref, data, window.AvisValeur.resume(data), { motif: 'import', libelle: 'Mis en ligne depuis ce poste' }).then(function (r) {
-          if (r.ok) { faits++; d.enLigne = true; d.maj = r.maj; } else echecs++;
+          if (r.ok) { faits++; d.enLigne = true; d.maj = r.maj; }
+          else if (r.transfere) { window.AvisValeur.supprimerLocal(d.ref); etat.docs = etat.docs.filter(function (x) { return x !== d; }); }
+          else echecs++;
         });
       });
     });
@@ -477,10 +492,18 @@
   }
 
   window.AvisDossiers = {
-    ouvrir: ouvrir, enregistrer: enregistrer, empreinte: empreinte, lireSync: lireSync, ecrireSync: ecrireSync, messageErreur: messageErreur,
+    ouvrir: ouvrir, enregistrer: enregistrer, verifierTransferes: verifierTransferes, empreinte: empreinte, lireSync: lireSync, ecrireSync: ecrireSync, messageErreur: messageErreur,
     lire: function (ref) { return appel('GET', { ref: ref }); },
     resume: function (ref) { return appel('GET', { ref: ref, resume: 1 }); },
     MOTIFS: MOTIFS,
     construireSauvegarde: construireSauvegarde, lireSauvegarde: lireSauvegarde
   };
+  // À la connexion : les avis de ce compte transmis à un autre sont retirés de ce poste (une lecture légère, une fois par connexion).
+  var _transferesVus = false;
+  document.addEventListener('fidi:compte', function (e) {
+    var connecte = !!(e && e.detail && e.detail.authenticated);
+    if (!connecte) { _transferesVus = false; return; }
+    if (_transferesVus) return; _transferesVus = true;
+    verifierTransferes();
+  });
 })();

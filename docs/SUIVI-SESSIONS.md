@@ -61,7 +61,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.60.0 | 2026-11-29 | Claude Code (cloud) | Référence d'étude fixe, sans destinataire ; l'administrateur peut changer l'auteur d'un dossier | `a63f771` |
 | 1.60.1 | 2026-11-29 | Claude Code (cloud) | Initiales : fiches saisies « Nom Prénom », capitales = nom | `1a5e10f` |
 | 1.60.2 | 2026-11-29 | Claude Code (cloud) | Mes documents : destinataire en bulle de couleur à côté de la référence | `4e6bf52` |
-| 1.61.0 | 2026-11-29 | Claude Code (cloud) | Changer l'auteur d'un avis de valeur en ligne (avis + versions déplacés) | (ce commit) |
+| 1.61.0 | 2026-11-29 | Claude Code (cloud) | Changer l'auteur d'un avis de valeur en ligne (avis + versions déplacés) | `0bb5cdd` |
+| 1.61.1 | 2026-11-29 | Claude Code (cloud) | Avis transmis : copie locale de l'ancien auteur retirée, remise en ligne refusée | (ce commit) |
 
 ## État des branches au 2026-11-16
 

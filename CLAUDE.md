@@ -267,8 +267,11 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   { action:"attribuer" }`, qui accepte un dossier déjà attribué, sauf s'il appartient à un client public ou si la cible en est un (404 / 400).
   **Avis en ligne** : `POST /api/avis-store { action:"changer_auteur", ref, proprio?, vers:<e-mail> }` déplace `d/<compte>/<ref>` et ses versions
   `v/…` (copie d'abord, avis courant en dernier, suppression de la source ensuite ; 409 si le destinataire a déjà cette référence), puis
-  l'écran appelle `attribuer` pour la copie Notion éventuelle. Non couvert : la copie locale de l'avis dans le navigateur de l'ancien auteur
-  (`AvisValeur.lireLocal`) reste sur son poste et peut être remise en ligne sous son nom.
+  l'écran appelle `attribuer` pour la copie Notion éventuelle. **Copie locale de l'ancien auteur** : le serveur pose une marque
+  `t/<compte source>/<ref>` ; `GET ?transferes=1` (et `?liste=1`) la rend, `avis-dossiers.js` (`purgerTransferes`, à l'événement `fidi:compte`
+  et à l'ouverture des dossiers) retire la copie locale ; `enregistrer` répond 409 `{ transfere:true, vers }` tant que la marque existe, sauf
+  `recreer:true` (proposé par l'éditeur à l'enregistrement manuel), qui la fait tomber. Un avis encore ouvert dans l'éditeur de l'ancien auteur
+  reste à l'écran jusqu'à sa fermeture.
 - Non couvert : les e-mails et la facture restent au nom du compte qui les envoie.
 
 ### Présentation & tarifs — `presentation.js` / `presentation.css` (`FidiPresentation`, `window.Presentation`)

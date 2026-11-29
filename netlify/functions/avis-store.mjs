@@ -10,6 +10,8 @@
 // Clés (aucune lecture-modification-écriture : tout se déduit d'un list par préfixe) :
 //   d/<compte>/<ref>               avis courant            métadonnées = résumé
 //   v/<compte>/<ref>/<ts>-<motif>  version figée           métadonnées = résumé + libellé
+//   t/<compte>/<ref>               avis transmis à un autre compte (changer_auteur) : la copie restée sur un poste de l'ancien auteur
+//                                  ne doit plus être remise en ligne ; le navigateur la supprime (GET ?transferes=1)
 //
 // GET  ?liste=1                      → { documents:[résumé…] }
 // GET  ?ref=R                        → { ref, data, resume, maj }
@@ -69,6 +71,16 @@ async function listerVersions(store, compte, ref) {
   return blobs.map((b) => ({ cle: b.key, ...lireIdVersion(b.key) })).filter((v) => v.id).sort((a, b) => b.ts - a.ts);
 }
 
+const cleTransfert = (compte, ref) => `t/${compte}/${ref}`;
+// Avis de ce compte transmis à un autre : [{ ref, vers, ts }] (vers = nom du nouveau compte, jamais son adresse).
+async function listerTransferes(store, compte) {
+  try {
+    const prefixe = `t/${compte}/`;
+    const { blobs } = await store.list({ prefix: prefixe });
+    return await Promise.all(blobs.map(async (b) => { const m = await meta(store, b.key); return { ref: b.key.slice(prefixe.length), vers: m.vers || "", ts: Number(m.ts) || 0 }; }));
+  } catch { return []; }
+}
+
 async function meta(store, cle) {
   try { return (await store.getMetadata(cle))?.metadata || {}; } catch { return {}; }
 }
@@ -114,6 +126,7 @@ export const handler = async (event) => {
 
   try {
     if (event.httpMethod === "GET") {
+      if (q.transferes) return authResp(200, { transferes: await listerTransferes(store, moi) });
       if (q.liste) {
         // Mes avis, plus ceux des membres de mon groupe qui me les ouvrent ; l'administrateur voit ceux de tous.
         const tous = await lesComptes();
@@ -135,7 +148,7 @@ export const handler = async (event) => {
             proprietaire: cp ? cp.email : "", proprietaire_nom: cp ? (cp.nom || cp.email) : "", groupe: cp ? cp.groupe : "" };
         }));
         documents.sort((a, b) => String(b.maj || "").localeCompare(String(a.maj || "")));
-        return authResp(200, { documents, admin });
+        return authResp(200, { documents, admin, transferes: await listerTransferes(store, moi) });
       }
 
       const ref = String(q.ref || "");
@@ -183,6 +196,13 @@ export const handler = async (event) => {
       const empreinte = crypto.createHash("sha1").update(brut).digest("hex");
       const resume = assainirResume(corps.resume);
       const maintenant = Date.now();
+      // Avis transmis à un autre compte : la copie restée sur un poste n'est pas remise en ligne. « recreer » = l'ancien auteur
+      // établit volontairement un nouvel avis sous cette référence.
+      const transmis = await store.getMetadata(cleTransfert(compte, ref)).catch(() => null);
+      if (transmis) {
+        if (!corps.recreer) return authResp(409, { error: "Cet avis a été transmis à " + ((transmis.metadata || {}).vers || "un autre compte") + " : il n'est plus dans vos documents.", transfere: true, vers: (transmis.metadata || {}).vers || "" });
+        await store.delete(cleTransfert(compte, ref));
+      }
       const avant = await meta(store, cleDoc(compte, ref));
 
       let version = null, diffusions = Number(avant.diffusions) || 0, empreinteVersion = avant.empreinte_version || "";
@@ -229,6 +249,9 @@ export const handler = async (event) => {
       await store.set(cleDoc(dest.id, ref), brut, { metadata: await meta(store, cleDoc(compte, ref)) });
       await store.delete(cleDoc(compte, ref));
       await Promise.all(versions.map((v) => store.delete(v.cle)));
+      // Marque pour les postes de l'ancien auteur ; si l'avis revient à un compte qui l'avait transmis, sa marque tombe.
+      await store.set(cleTransfert(compte, ref), "1", { metadata: { vers: dest.nom || "un autre compte", ts: Date.now() } });
+      await store.delete(cleTransfert(dest.id, ref)).catch(() => {});
       return authResp(200, { ok: true, ref, proprietaire: dest.email, versions: versions.length });
     }
 

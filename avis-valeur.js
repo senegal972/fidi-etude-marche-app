@@ -4565,6 +4565,12 @@
     if (version && !version.libelle) version.libelle = resume.client ? 'Destinataire : ' + resume.client : '';
     _avisEnLigne = { etat: 'attente' }; afficherEtatEnregistrement();
     _avisEnvoi = _avisEnvoi.then(function () { return window.AvisDossiers.enregistrer(ref, copie, resume, version); }).then(function (r) {
+      // Avis transmis à un autre compte : il n'est remis en ligne sous ce nom que si l'utilisateur le demande, à l'enregistrement manuel.
+      if (r && r.transfere && annoncer && window.confirm('Cet avis a été transmis à ' + (r.vers || 'un autre compte') + ' : il n\'est plus dans vos documents.\n\nVoulez-vous en établir un nouveau à votre nom, sous la même référence ?')) {
+        return window.AvisDossiers.enregistrer(ref, copie, resume, version, { recreer: true });
+      }
+      return r;
+    }).then(function (r) {
       if (r.ok) {
         _avisEnLigne = { etat: 'ok', quand: new Date() };
         if (annoncer) toast(r.version ? 'Avis enregistré en ligne — version conservée' : 'Avis enregistré en ligne');

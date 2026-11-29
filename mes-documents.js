@@ -181,7 +181,11 @@
           // Avis en ligne : il est déplacé, avec ses versions, dans le dossier du compte choisi ; la copie Notion suit si elle existe.
           this.disabled = true;
           ra = await poster('/api/avis-store', { action: 'changer_auteur', ref: ref, proprio: doc.aMoi ? '' : doc.proprio, vers: this.value });
-          if (ra.ok) await poster('/api/documents', { action: 'attribuer', kind: 'avis', ref: ref, email: this.value });
+          if (ra.ok) {
+            await poster('/api/documents', { action: 'attribuer', kind: 'avis', ref: ref, email: this.value });
+            // L'avis était à moi : sa copie sur ce poste est retirée, sinon elle serait remise en ligne sous mon nom.
+            if (doc.aMoi && !ra.data.inchange) { try { window.AvisValeur.supprimerLocal(ref); } catch (e) {} }
+          }
         } else ra = await poster('/api/documents', { action: 'attribuer', kind: type, ref: ref, email: this.value });
         if (!ra.ok) { this.disabled = false; window.alert(ra.data.error || 'Attribution impossible.'); return; }
         await charger(); afficher();

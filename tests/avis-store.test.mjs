@@ -305,7 +305,7 @@ test("changer l'auteur d'un avis : l'avis et ses versions passent au compte dés
   const versions = (await lire(AUTRE, { ref: "FIDI-AV-TEST", versions: "1" })).versions;
   assert.deepEqual(versions.map((v) => v.motif).sort(), ["manuel", "pdf"], "les versions suivent, la diffusée comprise");
   assert.equal((await lire(AUTRE, { ref: "FIDI-AV-TEST", version: versions.find((v) => v.motif === "manuel").id })).data.bien.surface, 1);
-  assert.ok(![...blobs.keys()].some((k) => k.includes("page-agent")), "rien ne reste dans le dossier de l'ancien auteur");
+  assert.ok(![...blobs.keys()].some((k) => /\/[dv]\/page-agent\//.test("/" + k.split("/").slice(-4).join("/")) || /(^|\/)[dv]\/page-agent\//.test(k)), "ni avis ni version ne restent chez l'ancien auteur (seule la marque de transmission)");
 });
 
 test("changer l'auteur : jamais par-dessus un avis du destinataire, ni vers un client public", async () => {
@@ -317,4 +317,34 @@ test("changer l'auteur : jamais par-dessus un avis du destinataire, ni vers un c
   COMPTES["public@exemple.fr"] = { id: "page-public", role: "Collaborateur", ecosysteme: "Public" };
   try { assert.equal((await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: "public@exemple.fr" })).code, 400); }
   finally { delete COMPTES["public@exemple.fr"]; }
+});
+
+test("avis transmis : la copie d'un ancien poste n'est pas remise en ligne, sauf nouvelle création demandée", async () => {
+  await enregistrer(AGENT, avis(1));
+  assert.deepEqual((await lire(AGENT, { transferes: "1" })).transferes, []);
+  await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: AUTRE });
+
+  const marques = (await lire(AGENT, { transferes: "1" })).transferes;
+  assert.deepEqual(marques.map((t) => [t.ref, t.vers]), [["FIDI-AV-TEST", "Agent Démo"]], "le nom du nouveau compte, pas son adresse");
+  assert.deepEqual((await lire(AGENT, { liste: "1" })).transferes.map((t) => t.ref), ["FIDI-AV-TEST"]);
+  assert.deepEqual((await lire(AUTRE, { transferes: "1" })).transferes, [], "rien pour le nouveau compte");
+
+  const refus = await enregistrer(AGENT, avis(5));
+  assert.deepEqual([refus.code, refus.transfere], [409, true], "le poste de l'ancien auteur ne le remet pas en ligne");
+  assert.equal((await lire(AGENT, { ref: "FIDI-AV-TEST" })).code, 404);
+  assert.equal((await lire(AUTRE, { ref: "FIDI-AV-TEST" })).data.bien.surface, 1, "l'avis transmis est intact");
+
+  const voulu = await ecrire(AGENT, { action: "enregistrer", ref: "FIDI-AV-TEST", data: avis(6), resume: {}, recreer: true });
+  assert.equal(voulu.code, 200, "nouvel avis voulu par l'ancien auteur");
+  assert.deepEqual((await lire(AGENT, { transferes: "1" })).transferes, [], "la marque tombe");
+  assert.equal((await enregistrer(AGENT, avis(7))).code, 200);
+});
+
+test("avis transmis puis rendu à son auteur : il peut de nouveau l'enregistrer", async () => {
+  await enregistrer(AGENT, avis(1));
+  await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-agent", vers: AUTRE });
+  await ecrire(ADMIN, { action: "changer_auteur", ref: "FIDI-AV-TEST", proprio: "page-autre", vers: AGENT });
+  assert.deepEqual((await lire(AGENT, { transferes: "1" })).transferes, []);
+  assert.equal((await enregistrer(AGENT, avis(2))).code, 200);
+  assert.deepEqual((await lire(AUTRE, { transferes: "1" })).transferes.map((t) => t.ref), ["FIDI-AV-TEST"]);
 });
