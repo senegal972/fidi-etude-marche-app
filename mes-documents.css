@@ -31,7 +31,9 @@
 .md-type-etude{background:#e8f0fb;color:#1a4b8e;}
 .md-type-avis{background:#fbf2dd;color:#8a6200;}
 .md-doc-ref{font-weight:700;font-size:.86rem;color:#1f2a3a;overflow-wrap:anywhere;}
-.md-client{font-weight:600;font-size:.76rem;color:#0f5c4a;background:#e3f4ee;border-radius:999px;padding:.05rem .45rem;white-space:nowrap;}
+/* Destinataire du dossier : bulle de couleur à côté de la référence (la référence elle-même ne porte plus son nom). */
+.md-client{display:inline-block;vertical-align:middle;max-width:100%;margin-left:.3rem;font-weight:700;font-size:.76rem;line-height:1.5;color:var(--fidi-on-accent,#fff);background:var(--fidi-accent,#993C1D);border-radius:999px;padding:.05rem .6rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.md-client i{margin-right:.2rem;}
 .md-verrou{color:#c0392b;}
 .md-doc-sous{font-size:.78rem;color:#5b6573;overflow-wrap:anywhere;}
 .md-doc-actions{display:flex;gap:.35rem;align-items:center;}
