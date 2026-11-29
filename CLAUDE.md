@@ -259,8 +259,10 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `avis-dossiers.js` à l'ouverture) ; `Marque.document(clé)`, `nomDoc(clé)`, `enTeteDoc(date, clé)` et `recolorer(html, { contexte:clé })` prennent
   alors la charte de l'auteur (sans clé : l'étude affichée). `Marque.mentionEdition(clé, nomAuteur)` → « Réalisé par … — édité le … par … (société) »,
   seulement si celui qui édite n'est pas l'auteur (couverture du rapport, bloc de titre de l'avis). Tests : `tests/nomenclature.test.mjs`.
-- Non couvert : la référence d'une étude est recalculée avec la date du jour (`etudeRef`), y compris à la réimpression d'une étude rouverte ;
-  les e-mails et la facture restent au nom du compte qui les envoie.
+- **Jour de la référence d'une étude** : `etudeRef(d, inputs)` lit `d.__refJour` (AAAAMMJJ), fixé au premier calcul d'une étude neuve et repris de
+  la référence enregistrée par `reopenEtude` : réimprimer ou ré-enregistrer un autre jour garde la même référence (donc le même dossier Notion).
+  Le destinataire fait toujours partie de la référence : le changer après coup en produit une autre.
+- Non couvert : les e-mails et la facture restent au nom du compte qui les envoie.
 
 ### Présentation & tarifs — `presentation.js` / `presentation.css` (`FidiPresentation`, `window.Presentation`)
 - `Presentation.open()` (boutons `#btnPresentationDirect`, `#miPresentation`, connexion exigée) : fenêtre `#presModal` — deux grilles (Études de marché,

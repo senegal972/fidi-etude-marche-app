@@ -66,3 +66,16 @@ test("branchements : étude et avis d'un autre compte chargent la charte de leur
   assert.match(lire("rapport-a4.js"), /Marque\.mentionEdition\(null/);
   assert.match(lire("marque.js"), /'Réalisé par ' \+ auteur \+ ' — édité le '/);
 });
+
+test("référence d'une étude : le jour est celui de sa création, repris à la réouverture", () => {
+  const html = lire("index.html");
+  const src = html.slice(html.indexOf("function etudeRef(d, inputs){"), html.indexOf("// ── Base clients partagée"));
+  const etudeRef = new Function("document", src + "; return etudeRef;")({ getElementById: () => null });
+  const d = { localisation: { citycode: "97213" }, __refJour: "20261120" };
+  assert.equal(etudeRef(d, { destinataire: "Dupont" }), "FIDI-EM-20261120-DUPONT-97213", "réimpression : jour d'origine");
+  const neuve = { localisation: { citycode: "97209" } };
+  const r = etudeRef(neuve, {});
+  assert.match(r, /^FIDI-EM-\d{8}-97209$/);
+  assert.equal(neuve.__refJour, r.slice(8, 16), "étude neuve : le jour est fixé au premier calcul");
+  assert.match(html, /exec\(String\(ref \|\| ''\)\); if\(mj\) d\.__refJour = mj\[1\]/);
+});

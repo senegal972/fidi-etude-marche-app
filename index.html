@@ -1989,7 +1989,9 @@ async function lancerAnalyse(){
 // ─── Sauvegarde / réouverture des études (Notion) ────────────────────────────
 function etudeRef(d, inputs){
   const cc = (d.localisation && d.localisation.citycode) || 'XXXXX';
-  const day = new Date().toISOString().slice(0,10).replace(/-/g,'');
+  // Jour de l'étude : fixé à sa création (ou repris de la référence enregistrée à la réouverture), jamais recalculé à la réimpression.
+  let day = d && d.__refJour;
+  if(!/^\d{8}$/.test(day || '')){ day = new Date().toISOString().slice(0,10).replace(/-/g,''); if(d) d.__refJour = day; }
   const destRaw = (inputs.destinataire || (document.getElementById('inputDestinataire') && document.getElementById('inputDestinataire').value) || '').trim();
   const dest = destRaw ? destRaw.toUpperCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^A-Z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,25) : '';
   return 'FIDI-EM-' + day + (dest ? '-'+dest : '') + '-' + cc;
@@ -2639,6 +2641,8 @@ async function reopenEtude(ref){
     if(!j || !j.data){ alert('Étude introuvable.'); return; }
     const stored = j.data;
     const d = stored.data || stored; // rétro-compat
+    // La référence garde le jour de création de l'étude : rouvrir ou réimprimer un autre jour ne la change pas.
+    { const mj = /^FIDI-EM-(\d{8})(?:-|$)/.exec(String(ref || '')); if(mj) d.__refJour = mj[1]; else delete d.__refJour; }
     const inputs = stored.inputs || {};
     // Étude d'un autre compte : initiales de l'auteur dans la référence, et document à son identité (société, logo, couleurs).
     try {
