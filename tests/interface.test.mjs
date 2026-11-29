@@ -125,10 +125,13 @@ test("Mon compte : identifiants conservés, rubriques séparées, feuille de sty
   // « Mes sociétés » : rubrique ouverte à tout compte (multi-sociétés, RIB), rendue par son module.
   new Function(readFileSync(new URL("../compte-societes.js", import.meta.url), "utf8"));
   assert.match(page, /<script src="\/compte-societes\.js" defer><\/script>/);
-  assert.ok(page.indexOf('id="tabSocietes"') < page.indexOf("(admin ? '<div class=\"tab-pane fade\" id=\"tabAdmin\">"), "rubrique hors du bloc administrateur");
+  assert.ok(page.indexOf('id="tabSocietes"') < page.indexOf("(delComptes ? '<div class=\"tab-pane fade\" id=\"tabAdmin\">"), "rubrique hors du bloc administrateur");
   for (const cible of ["tabIdent", "tabSolde", "tabOffres", "tabSocietes", "tabAdmin", "tabTarifs", "tabFactAdmin"]) {
     assert.ok(code.includes('data-bs-target="#' + cible + '"'), "rubrique sans bouton : " + cible);
   }
+  // Comptes et Facturation s'ouvrent à l'administrateur ou au compte qui en a reçu la fonction ; les autres rubriques d'administration à lui seul.
+  assert.ok(page.includes("(delFact ? '<div class=\"tab-pane fade\" id=\"tabFactAdmin\">"));
+  for (const reserve of ["tabStats", "tabAssistance", "tabProfils", "tabTarifs"]) assert.ok(page.includes("(admin ? '<div class=\"tab-pane fade\" id=\"" + reserve + "\">"), reserve + " reste à l'administrateur");
   // Comptes et grille tarifaire ne partagent plus le même panneau.
   assert.ok(code.indexOf('id="tabTarifs"') < code.indexOf('id="adTarifsBody"'));
   assert.ok(code.indexOf('id="adListBody"') < code.indexOf('id="tabTarifs"'));
