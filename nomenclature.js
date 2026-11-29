@@ -1,12 +1,13 @@
 // Nomenclature des dossiers : à l'affichage, « FIDI » en tête d'une référence d'étude ou d'avis est remplacé par les initiales de son
-// auteur — deux premières lettres du nom, puis deux premières lettres du prénom (Laura Fidi → FILA-EM-…). La référence enregistrée ne
+// auteur — deux premières lettres du nom, puis deux premières lettres du prénom (Fidi Laura → FILA-EM-…). La référence enregistrée ne
 // change pas : elle sert de clé aux crédits déjà consommés, aux factures, au lien étude ↔ avis et aux versions diffusées.
 (function (window) {
   "use strict";
   var PARTICULES = { DE: 1, DU: 1, DES: 1, D: 1, LE: 1, LA: 1, LES: 1, VAN: 1, VON: 1 };
   function lettres(s) { return String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z]/g, ""); }
 
-  // « Prénom Nom » (usage des fiches de compte) ; un mot écrit tout en capitales est pris pour le nom (« FIDI Laura »).
+  // Les fiches de compte sont saisies « Nom Prénom » (Fidi Laura, Roseau Mirella) ; un mot écrit tout en capitales est toujours pris
+  // pour le nom, où qu'il soit (IBENE Fred, Esther ZOCLY).
   function initiales(nomComplet) {
     var brut = String(nomComplet || "").trim();
     if (!brut || brut.indexOf("@") >= 0) return "";
@@ -18,7 +19,7 @@
     var capitales = utiles.filter(function (m) { return m.l.length > 1 && m.brut === m.brut.toUpperCase(); });
     var nom, prenom;
     if (capitales.length === 1) { nom = capitales[0]; prenom = utiles.filter(function (m) { return m !== nom; })[0]; }
-    else { prenom = utiles[0]; nom = utiles[utiles.length - 1]; }
+    else { nom = utiles[0]; prenom = utiles[utiles.length - 1]; }
     return (nom.l.slice(0, 2) + prenom.l.slice(0, 2)).toUpperCase();
   }
 

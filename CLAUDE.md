@@ -250,7 +250,7 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
 ### Nomenclature et identité de l'auteur — `nomenclature.js` (`FidiNomenclature`), `marque.js`
 - **Référence affichée ≠ clé enregistrée.** La clé reste `FIDI-EM-…` / `FIDI-AV-…` (crédits consommés, factures, lien étude ↔ avis, versions
   diffusées, stockage local) : **ne jamais la renommer en base**. À l'affichage, `FidiNomenclature.afficher(ref, nomAuteur)` remplace « FIDI » par
-  `initiales(nom)` = 2 lettres du nom + 2 du prénom (« Prénom Nom » ; un mot tout en capitales est le nom). Auteur inconnu : inchangé. Branché
+  `initiales(nom)` = 2 lettres du nom + 2 du prénom (fiches saisies « Nom Prénom » ; un mot tout en capitales est toujours le nom). Auteur inconnu : inchangé. Branché
   dans `mes-documents.js` / `avis-dossiers.js` (`nomRef`, recherche sur les deux formes), la liste des études d'`index.html`, `avis-valeur.js`
   (`refAff`, `metadata.auteur`) et `rapport-a4.js` (`d.__auteur`). `notion-get` renvoie `proprietaire_nom` (`accesDossier().nom`).
 - **Document d'un autre compte = identité de son auteur.** `GET /api/marque?compte=<e-mail>` rend la charte d'un autre compte si
