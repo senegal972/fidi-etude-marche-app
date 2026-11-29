@@ -10,7 +10,7 @@ function readReseau(props) {
   if (p.select) return p.select.name || "";
   return "";
 }
-import { authResp, currentUser, createUser, setCredits, userFromPage } from "./_auth.mjs";
+import { authResp, currentUser, createUser, setCredits, userFromPage, aFonction, lireFonctions, PROP_FONCTIONS } from "./_auth.mjs";
 import { envoyerBienvenue } from "./_bienvenue.mjs";
 import { identiteCompte } from "./_identite.mjs";
 import { lirePartage, assainirPartage, compteDePage, chargerComptes, lireEcosysteme, LIBELLE_ECOSYSTEME } from "./_documents.mjs";
@@ -41,6 +41,25 @@ function genPassword() {
 const SUPER_ADMIN_EMAIL = String(process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
 function isSuperAdmin(email) { return !!SUPER_ADMIN_EMAIL && String(email || "").trim().toLowerCase() === SUPER_ADMIN_EMAIL; }
 
+// Gestion des comptes déléguée : ce qu'un délégué peut demander, et les seuls champs qu'il peut poser (pur, testé).
+export const ACTIONS_DELEGUE = ["list", "create", "update_account", "set_status", "set_nom", "set_reseau", "bienvenue", "reset_password"];
+const CHAMPS_DELEGUE = {
+  create: ["email", "nom", "password", "role", "reseau", "partage", "sans_email"],
+  update_account: ["email", "nom", "statut", "reseau", "partage", "partage_avec"],
+  set_status: ["email", "statut"], set_nom: ["email", "nom"], set_reseau: ["email", "reseau"], bienvenue: ["email"], reset_password: ["email"], list: [],
+};
+export function assainirPourDelegue(action, corps) {
+  const garde = { action };
+  for (const k of CHAMPS_DELEGUE[action] || []) if (corps && corps[k] !== undefined) garde[k] = corps[k];
+  // Ni administrateur, ni crédits, ni accès illimité, ni grille, ni écosystème, ni profil : un compte collaborateur ou de test, aux valeurs par défaut.
+  if (action === "create") garde.role = garde.role === "Test" ? "Test" : "Collaborateur";
+  return garde;
+}
+// Un délégué n'agit pas sur ces comptes.
+export function intouchablePourDelegue(cible, moi) {
+  return !cible || cible.role === "Administrateur" || (cible.fonctions || []).length > 0 || !!cible.public || cible.email === String(moi || "").toLowerCase();
+}
+
 export const handler = async (event) => {
   if (event.httpMethod === "OPTIONS") return authResp(200, {});
   if (event.httpMethod !== "POST") return authResp(405, { error: "POST requis" });
@@ -49,10 +68,18 @@ export const handler = async (event) => {
 
   const me = await currentUser(event);
   if (!me) return authResp(401, { error: "Connexion requise." });
-  if (me.user.role !== "Administrateur") return authResp(403, { error: "Réservé aux administrateurs." });
+  // Administrateur, ou compte à qui le super-administrateur a confié la gestion des comptes (aFonction). Le délégué n'a qu'une partie
+  // des actions, sur des champs limités, et jamais sur un administrateur, un autre délégué, un client public ni lui-même.
+  const admin = me.user.role === "Administrateur";
+  const delegue = !admin && aFonction(me, "comptes");
+  if (!admin && !delegue) return authResp(403, { error: "Réservé aux administrateurs." });
 
   let b; try { b = JSON.parse(event.body || "{}"); } catch { return authResp(400, { error: "Corps JSON invalide" }); }
   const action = String(b.action || "").toLowerCase();
+  if (delegue) {
+    if (!ACTIONS_DELEGUE.includes(action)) return authResp(403, { error: "Cette action est réservée à l'administrateur." });
+    b = assainirPourDelegue(action, b);
+  }
 
   try {
     if (action === "list") {
@@ -70,9 +97,10 @@ export const handler = async (event) => {
         return { email: u.email, nom: u.nom, role: u.role, statut: u.statut, credits: u.credits,
                  illimite: u.illimite, quota: u.quota, recherches: u.recherches,
                  reseau, tarifGroup, fidi_encaisse: fidiEncaisse, commission, expire, template,
-                 partage: lirePartage(props).mode, partage_avec: lirePartage(props).avec, ecosysteme: lireEcosysteme(props) };
+                 partage: lirePartage(props).mode, partage_avec: lirePartage(props).avec, ecosysteme: lireEcosysteme(props), fonctions: u.fonctions || [] };
       });
-      return authResp(200, { ok: true, users, super_admin: SUPER_ADMIN_EMAIL, me: me.user.email });
+      // L'adresse du super-administrateur n'est donnée qu'aux administrateurs.
+      return authResp(200, { ok: true, users, super_admin: admin ? SUPER_ADMIN_EMAIL : "", me: me.user.email, delegue, peut_deleguer: isSuperAdmin(me.user.email) });
     }
 
     // Les autres actions ciblent un utilisateur par e-mail.
@@ -131,6 +159,18 @@ export const handler = async (event) => {
     });
     const page = found.results?.[0];
     if (!page) return authResp(404, { error: "Utilisateur introuvable." });
+    if (delegue && intouchablePourDelegue(userFromPage(page), me.user.email)) return authResp(403, { error: "Ce compte ne se modifie que par l'administrateur." });
+
+    // Fonctions déléguées : seul le super-administrateur en confie ou en retire, jamais à un administrateur ni à un client public.
+    if (action === "set_fonctions") {
+      if (!isSuperAdmin(me.user.email)) return authResp(403, { error: "Seul le super-administrateur confie des fonctions." });
+      const cible = userFromPage(page), fonctions = lireFonctions(b.fonctions);
+      if (fonctions.length && cible.role === "Administrateur") return authResp(400, { error: "Un administrateur a déjà toutes les fonctions." });
+      if (fonctions.length && cible.public) return authResp(400, { error: "Un client de l'écosystème public ne peut pas recevoir de fonctions." });
+      await ensureProperty(DB.users, PROP_FONCTIONS, { rich_text: {} });
+      await updatePage(page.id, { [PROP_FONCTIONS]: P.text(fonctions.join(", ")) });
+      return authResp(200, { ok: true, email, fonctions });
+    }
 
     // ── Mise à jour GLOBALE d'une fiche compte en un seul appel (bouton « Modifier ») ──
     if (action === "update_account") {

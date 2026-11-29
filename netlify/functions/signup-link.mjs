@@ -8,7 +8,7 @@
 // un réseau pré-affecté ; sinon l'invité choisira/créera son réseau à l'inscription.
 
 import crypto from "node:crypto";
-import { signJWT, verifyJWT, currentUser, authResp, createUser, findUserByEmail } from "./_auth.mjs";
+import { signJWT, verifyJWT, currentUser, authResp, createUser, findUserByEmail, aFonction } from "./_auth.mjs";
 import { envoyerBienvenue, adresseCopieDefaut } from "./_bienvenue.mjs";
 import { DB, P, updatePage, ensureProperty, hasToken } from "./_notion.mjs";
 import { getNamedStore } from "./_blobs.mjs";
@@ -104,9 +104,11 @@ export const handler = async (event) => {
   // POST : génération réservée aux administrateurs
   const me = await currentUser(event);
   if (!me) return authResp(401, { error: "Connexion requise." });
-  if (me.user.role !== "Administrateur") return authResp(403, { error: "Réservé aux administrateurs." });
+  // Administrateur, ou compte à qui la gestion des comptes a été confiée : celui-ci n'accorde ni crédits ni essais supplémentaires.
+  if (!aFonction(me, "comptes")) return authResp(403, { error: "Réservé aux administrateurs." });
 
   let b; try { b = JSON.parse(event.body || "{}"); } catch { b = {}; }
+  if (me.user.role !== "Administrateur") b = { reseau: b.reseau, role: b.role };
   const payload = {
     purpose: "signup",
     reseau: b.reseau ? String(b.reseau).slice(0, 100) : "",

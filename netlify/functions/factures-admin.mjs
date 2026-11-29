@@ -3,7 +3,7 @@
 // Réservé au rôle Administrateur.
 
 import { DB, hasToken, queryDatabase } from "./_notion.mjs";
-import { authResp, currentUser } from "./_auth.mjs";
+import { authResp, currentUser, aFonction } from "./_auth.mjs";
 import { factureFromPage, factureHtmlUrl, reqOrigin } from "./_facture.mjs";
 import { proprietaireDePage, lecteurDe, emailsVisibles, dansPortee } from "./_documents.mjs";
 
@@ -15,7 +15,8 @@ export const handler = async (event) => {
 
   const me = await currentUser(event);
   if (!me) return authResp(401, { error: "Connexion requise." });
-  if (me.user.role !== "Administrateur") return authResp(403, { error: "Réservé aux administrateurs." });
+  // Administrateur, ou compte à qui la facturation a été confiée (aFonction, _auth.mjs).
+  if (!aFonction(me, "facturation")) return authResp(403, { error: "Réservé aux administrateurs." });
 
   const q = event.queryStringParameters || {};
   const fidiOnly = String(q.fidi_only || "").trim() === "1";
@@ -42,7 +43,7 @@ export const handler = async (event) => {
     }
 
     // Les factures émises par un client de l'écosystème public ne sont pas des données de l'administrateur : elles sont écartées.
-    const portee = await emailsVisibles(lecteurDe(me));
+    const portee = await emailsVisibles({ ...lecteurDe(me), role: "Administrateur" }); // même portée que l'administrateur : cercle interne, jamais les clients publics
     const origin = reqOrigin(event);
     const items = pages.filter((p) => dansPortee(portee, proprietaireDePage(p))).map((p) => {
       const f = factureFromPage(p);

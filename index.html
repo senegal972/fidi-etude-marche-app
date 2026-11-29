@@ -6854,7 +6854,14 @@ window.Compte = (function(){
     document.getElementById('compteTitre').textContent = state.authenticated ? 'Mon compte' : 'Connexion';
     habiller();
     m.show();
-    if(state.authenticated && state.user && state.user.role === 'Administrateur'){ adminList(); loadTarifsAdmin(); }
+    chargerAdministration();
+  }
+  // Listes des rubriques d'administration : toutes pour l'administrateur, la seule liste des comptes pour qui en a reçu la gestion.
+  function aFonction(f){ const u = state.user || {}; return u.role === 'Administrateur' || (Array.isArray(u.fonctions) && u.fonctions.indexOf(f) >= 0); }
+  function chargerAdministration(){
+    if(!state.authenticated || !state.user) return;
+    if(state.user.role === 'Administrateur'){ adminList(); loadTarifsAdmin(); }
+    else if(aFonction('comptes')) adminList();
   }
 
   // Largeur de la fenêtre : étroite pour la connexion, large pour le compte.
@@ -6862,7 +6869,8 @@ window.Compte = (function(){
     const d = document.getElementById('compteDialog'); if(!d) return;
     d.classList.toggle('modal-xl', !!state.authenticated);
     d.classList.toggle('cpt-connexion', !state.authenticated);
-    const m = document.getElementById('compteModal'); if(m) m.classList.toggle('cpt-ouvert', !!state.authenticated);
+    const m = document.getElementById('compteModal'); if(m){ m.classList.toggle('cpt-ouvert', !!state.authenticated);
+      m.classList.toggle('cpt-delegue', !!(state.authenticated && state.user && state.user.role !== 'Administrateur')); }
   }
   // Ouvre une rubrique de la fenêtre (identifiant du panneau : tabIdent, tabSolde, tabOffres…).
   function rubrique(id){
@@ -6898,6 +6906,9 @@ window.Compte = (function(){
   function viewAccount(){
     const u = state.user;
     const admin = u.role === 'Administrateur';
+    // Rubriques confiées par le super-administrateur (le serveur les contrôle : l'écran ne fait que les montrer).
+    const fct = Array.isArray(u.fonctions) ? u.fonctions : [];
+    const delComptes = admin || fct.indexOf('comptes') >= 0, delFact = admin || fct.indexOf('facturation') >= 0;
     const unlimited = admin || u.illimite;
     return ''+
       '<div class="cpt">'+
@@ -6911,13 +6922,13 @@ window.Compte = (function(){
           '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabSolde"><i class="bi bi-wallet2"></i><span>Mon solde</span></button>'+
           '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabOffres" onclick="Compte.loadOffres()"><i class="bi bi-bag-plus"></i><span>Offres &amp; crédits</span></button>'+
           '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabSocietes" onclick="Compte.loadSocietes()" title="Sociétés au nom desquelles vous facturez, RIB pour le virement"><i class="bi bi-building"></i><span>Mes sociétés</span></button>'+
-          (admin ? '<div class="cpt-nav-titre">Administration</div>'+
-            '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabAdmin" title="Créer, modifier et suivre les comptes"><i class="bi bi-people"></i><span>Comptes</span></button>'+
-            '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabStats" onclick="FidiStatistiques.monter()" title="Ce qui se pratique dans l\'application : volumes, secteurs, types de biens, groupes"><i class="bi bi-graph-up"></i><span>Statistiques</span></button>'+
-            '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabAssistance" onclick="FidiAssistance.monterAdmin()" title="Erreurs, idées et questions signalées par les utilisateurs"><i class="bi bi-life-preserver"></i><span>Assistance</span></button>'+
-            '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabProfils" onclick="FidiProfils.monter()" title="Profils d\'utilisateurs et modules de l\'analyse accessibles à chacun"><i class="bi bi-ui-checks-grid"></i><span>Profils &amp; modules</span></button>'+
-            '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabTarifs" title="Prestations proposées dans « Nouvelle facture »"><i class="bi bi-tags"></i><span>Grille tarifaire</span></button>'+
-            '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabFactAdmin" onclick="Compte.loadFactAdmin()" title="Suivi des règlements et des commissions"><i class="bi bi-receipt"></i><span>Facturation</span></button>' : '')+
+          (delComptes || delFact ? '<div class="cpt-nav-titre">' + (admin ? 'Administration' : 'Fonctions confiées') + '</div>' : '')+
+          (delComptes ? '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabAdmin" title="Créer, modifier et suivre les comptes"><i class="bi bi-people"></i><span>Comptes</span></button>' : '')+
+          (admin ? '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabStats" onclick="FidiStatistiques.monter()" title="Ce qui se pratique dans l\'application : volumes, secteurs, types de biens, groupes"><i class="bi bi-graph-up"></i><span>Statistiques</span></button>' : '')+
+          (admin ? '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabAssistance" onclick="FidiAssistance.monterAdmin()" title="Erreurs, idées et questions signalées par les utilisateurs"><i class="bi bi-life-preserver"></i><span>Assistance</span></button>' : '')+
+          (admin ? '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabProfils" onclick="FidiProfils.monter()" title="Profils d\'utilisateurs et modules de l\'analyse accessibles à chacun"><i class="bi bi-ui-checks-grid"></i><span>Profils &amp; modules</span></button>' : '')+
+          (admin ? '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabTarifs" title="Prestations proposées dans « Nouvelle facture »"><i class="bi bi-tags"></i><span>Grille tarifaire</span></button>' : '')+
+          (delFact ? '<button type="button" class="nav-link cpt-lien" data-bs-toggle="tab" data-bs-target="#tabFactAdmin" onclick="Compte.loadFactAdmin()" title="Suivi des règlements et des commissions"><i class="bi bi-receipt"></i><span>Facturation</span></button>' : '')+
         '</nav>'+
         '<button type="button" class="cpt-sortie" onclick="Compte.logout()"><i class="bi bi-box-arrow-right"></i><span>Se déconnecter</span></button>'+
       '</aside>'+
@@ -6992,7 +7003,7 @@ window.Compte = (function(){
           '<div id="societesRoot"></div>'+
         '</div>'+
 
-        (admin ? '<div class="tab-pane fade" id="tabAdmin">'+
+        (delComptes ? '<div class="tab-pane fade" id="tabAdmin">'+
           '<header class="cpt-titre"><h2>Comptes</h2><p>Créez, modifiez et suivez les comptes des utilisateurs.</p></header>'+
           '<div class="cpt-outils">'+
             '<div class="cpt-outils-g">'+
@@ -7092,7 +7103,7 @@ window.Compte = (function(){
 
         // ─── Onglet Facturation FIDI (encaissement + commissions) ───
         // ─── Facturation : rendue par compte-facturation.js (FidiFactures) ───
-        (admin ? '<div class="tab-pane fade" id="tabFactAdmin">'+
+        (delFact ? '<div class="tab-pane fade" id="tabFactAdmin">'+
           '<header class="cpt-titre"><h2>Facturation</h2><p>Suivi des règlements, enregistrement des paiements, relances et encaissement pour le compte des collaborateurs.</p></header>'+
           '<div id="factAdminRoot"></div>'+
         '</div>' : '')+
@@ -7112,7 +7123,7 @@ window.Compte = (function(){
       document.getElementById('compteTitre').textContent = 'Mon compte';
       document.getElementById('compteBody').innerHTML = viewAccount();
       habiller();
-      if(state.user && state.user.role==='Administrateur'){ adminList(); loadTarifsAdmin(); }
+      chargerAdministration();
     }catch(e){ err.textContent = 'Erreur réseau.'; err.classList.remove('d-none'); }
   }
 
@@ -7134,6 +7145,7 @@ window.Compte = (function(){
     if(!ok){ body.innerHTML = '<tr><td colspan="8" class="text-danger p-3">'+esc(data.error||'Erreur.')+'</td></tr>'; return; }
     _adminUsersCache = data.users || [];
     state.superAdmin = data.super_admin || ''; // variable Netlify SUPER_ADMIN_EMAIL ; vide = aucun super-administrateur
+    state.peutDeleguer = !!data.peut_deleguer; // seul le super-administrateur confie des fonctions
     // Alimente le sélecteur réseau
     const sel = document.getElementById('adFilterReseau');
     if(sel){
@@ -7249,6 +7261,7 @@ window.Compte = (function(){
     const old = document.getElementById('ficheModalRoot'); if(old) old.remove();
     const dlg = document.createElement('div');
     dlg.id='ficheModalRoot';
+    if(state.user && state.user.role !== 'Administrateur') dlg.classList.add('cpt-delegue'); // gestion des comptes confiée : champs réservés masqués
     dlg.style.cssText='position:fixed;inset:0;z-index:30050;background:rgba(0,0,0,.5);display:flex;align-items:flex-start;justify-content:center;overflow:auto;padding:24px 12px;';
     dlg.innerHTML =
       '<div style="background:#fff;border-radius:14px;max-width:560px;width:96%;padding:22px 24px;box-shadow:0 12px 40px rgba(0,0,0,.35);max-height:90vh;overflow:auto;">'+
@@ -7273,6 +7286,9 @@ window.Compte = (function(){
             '<select id="fcEcosysteme" class="form-select form-select-sm" onchange="Compte.libellesPartage(\'fc\')">'+
               [['interne','Mon cercle (collaborateurs, sociétés, réseaux rattachés)'],['public','Client public (a acheté une prestation)']].map(function(o){return '<option value="'+o[0]+'"'+((u.ecosysteme||'interne')===o[0]?' selected':'')+'>'+o[1]+'</option>';}).join('')+'</select>'+
             '<div class="text-muted" style="font-size:.66rem;" id="fcEcosystemeAide"></div></div>'+
+          (state.peutDeleguer && u.role !== 'Administrateur' && (u.ecosysteme||'interne') !== 'public' ? '<div class="col-12 cpt-fonctions"><div class="form-label small mb-1">Fonctions confiées <span class="text-muted">— vous seul pouvez les donner ou les retirer</span></div>'+
+            '<label class="cpt-fonction"><input class="form-check-input" type="checkbox" id="fcFctComptes"'+((u.fonctions||[]).indexOf('comptes')>=0?' checked':'')+'><span><b>Gestion des comptes</b> — créer un compte collaborateur ou de test, modifier nom et groupe, bloquer, renvoyer l\'e-mail de bienvenue, régénérer un mot de passe. Sans les crédits, les rôles ni la suppression.</span></label>'+
+            '<label class="cpt-fonction"><input class="form-check-input" type="checkbox" id="fcFctFact"'+((u.fonctions||[]).indexOf('facturation')>=0?' checked':'')+'><span><b>Facturation</b> — voir toutes les factures de votre cercle, enregistrer un paiement, relancer, tenir les fiches contact. Sans avoir, suppression ni réglages.</span></label></div>' : '')+
           '<div class="col-md-6"><label class="form-label small mb-0">Ses documents sont visibles</label>'+
             '<select id="fcPartage" class="form-select form-select-sm" title="Études et avis de ce compte. Jamais visibles d\'un autre groupe ni d\'un autre écosystème.">'+
               [['prive','de lui'],['groupe','de son groupe'],['choisi','de personnes choisies de son groupe']].map(function(o){return '<option value="'+o[0]+'"'+((u.partage||'prive')===o[0]?' selected':'')+' data-base="'+o[1]+'">'+o[1]+'</option>';}).join('')+'</select>'+
@@ -7368,6 +7384,12 @@ window.Compte = (function(){
     const msg=document.getElementById('fcMsg'); if(msg) msg.innerHTML='<span class="spinner-border spinner-border-sm me-1"></span>Enregistrement…';
     const {ok,data}=await admin('update_account', payload);
     if(!ok){ if(msg) msg.innerHTML='<span class="text-danger">'+esc(data.error||'Erreur')+'</span>'; return; }
+    // Fonctions confiées (cases présentes pour le seul super-administrateur) : envoyées à part.
+    if(document.getElementById('fcFctComptes')){
+      const fonctions = [chk('fcFctComptes') ? 'comptes' : '', chk('fcFctFact') ? 'facturation' : ''].filter(Boolean);
+      const rf = await admin('set_fonctions', { email: email, fonctions: fonctions });
+      if(!rf.ok){ if(msg) msg.innerHTML='<span class="text-danger">'+esc(rf.data.error||'Les fonctions n\'ont pas pu être enregistrées.')+'</span>'; return; }
+    }
     const root=document.getElementById('ficheModalRoot'); if(root) root.remove();
     adminList();
   }

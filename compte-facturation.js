@@ -159,10 +159,15 @@
     { id: 'reglages', nom: 'Réglages', icone: 'bi-sliders' }
   ];
 
+  // Facturation confiée à un compte qui n'est pas administrateur : ni réglages, ni avoir, ni suppression, ni changement de compte
+  // (le serveur les refuse de toute façon).
+  function delegue() { try { return window.Compte.state.user.role !== 'Administrateur'; } catch (e) { return false; } }
+
   function afficher() {
     var r = racine(); if (!r) return;
     var t = totaux();
-    var nav = '<div class="fa-nav" role="tablist" aria-label="Rubriques de la facturation">' + VUES.map(function (v) {
+    if (delegue() && etat.vue === 'reglages') etat.vue = 'apercu';
+    var nav = '<div class="fa-nav" role="tablist" aria-label="Rubriques de la facturation">' + VUES.filter(function (v) { return v.id !== 'reglages' || !delegue(); }).map(function (v) {
       var pastille = v.id === 'factures' && t.nRetard ? '<span class="fa-pastille" title="' + t.nRetard + ' facture(s) en retard">' + t.nRetard + '</span>' : '';
       return '<button type="button" role="tab" class="fa-onglet' + (etat.vue === v.id ? ' fa-actif' : '') + '" aria-selected="' + (etat.vue === v.id) + '" data-fa-vue="' + v.id + '"><i class="bi ' + v.icone + '"></i><span>' + v.nom + '</span>' + pastille + '</button>';
     }).join('') + '<button type="button" class="fa-rafraichir" data-fa="recharger" title="Recharger les factures" aria-label="Recharger"><i class="bi bi-arrow-clockwise"></i></button></div>';
@@ -317,15 +322,15 @@
     if (f.delivery_url && s !== 'avoir') actions.push(bouton('copier', 'bi-link-45deg', 'Copier le lien'));
     if (s === 'avoir' && f.facture_annulee && trouver(f.facture_annulee)) actions.push('<button type="button" class="fa-action" data-fa-ouvrir="' + esc(f.facture_annulee) + '"><i class="bi bi-receipt"></i><span>Facture annulée</span></button>');
     if (s === 'annulee' && f.avoir && trouver(f.avoir)) actions.push('<button type="button" class="fa-action" data-fa-ouvrir="' + esc(f.avoir) + '"><i class="bi bi-file-earmark-minus"></i><span>Voir l\'avoir</span></button>');
-    if (s === 'payee') actions.push(bouton('avoir', 'bi-file-earmark-minus', 'Annuler par un avoir', 'fa-action-danger'));
+    if (s === 'payee' && !delegue()) actions.push(bouton('avoir', 'bi-file-earmark-minus', 'Annuler par un avoir', 'fa-action-danger'));
     if (s !== 'annulee' && s !== 'brouillon' && s !== 'avoir') actions.push(bouton('renvoyer', 'bi-envelope', 'Renvoyer au client'));
     if (impayee) actions.push(bouton('relancer', 'bi-bell', 'Relancer'));
     if (s === 'payee' && f.paiement_manuel) actions.push(bouton('annulerPaiement', 'bi-arrow-counterclockwise', 'Annuler le paiement', 'fa-action-danger'));
     if (impayee || s === 'brouillon') actions.push(bouton('annuler', 'bi-x-circle', 'Annuler la facture', 'fa-action-danger'));
     // Compte émetteur : décide qui voit la facture dans l'historique d'un client et qui peut l'annuler.
-    actions.push(bouton('attribuer', 'bi-person-plus', f.proprietaire ? 'Changer de compte' : 'Attribuer à un compte'));
+    if (!delegue()) actions.push(bouton('attribuer', 'bi-person-plus', f.proprietaire ? 'Changer de compte' : 'Attribuer à un compte'));
     // Une facture annulée par un avoir, comme l'avoir lui-même, est une pièce comptable : elle ne se supprime pas.
-    if (s === 'annulee' && !f.avoir) actions.push(bouton('supprimer', 'bi-trash', 'Supprimer', 'fa-action-danger'));
+    if (s === 'annulee' && !f.avoir && !delegue()) actions.push(bouton('supprimer', 'bi-trash', 'Supprimer', 'fa-action-danger'));
 
     return '<button type="button" class="fa-retour" data-fa="fermer"><i class="bi bi-arrow-left me-1"></i>Toutes les factures</button>' +
       '<div class="fa-fiche-tete"><div><div class="fa-fiche-ref">' + esc(f.ref) + '</div><div class="fa-fiche-client">' + esc(f.client || 'Client non renseigné') + '</div></div>' +

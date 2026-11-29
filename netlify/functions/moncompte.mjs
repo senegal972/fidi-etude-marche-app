@@ -29,6 +29,8 @@ export const handler = async (event) => {
         illimite: u.illimite, quota: u.quota, recherches: u.recherches,
         template,
         groupe: doc.groupe, partage: doc.partage, partage_avec: doc.avec, ecosysteme: doc.ecosysteme,
+        // Rubriques de Mon compte confiées par le super-administrateur (vides pour un compte désactivé ou public).
+        fonctions: u.role === "Administrateur" || u.public || u.statut === "Désactivé" ? [] : (u.fonctions || []),
       },
     });
   } catch (e) {

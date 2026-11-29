@@ -15,7 +15,7 @@
 // vont dans Netlify Blobs (store « fidi-paiements ») : p/<numéro> = fiche, j/<numéro> = fichier.
 
 import { DB, P, hasToken, updatePage, createPage, queryDatabase } from "./_notion.mjs";
-import { authResp, currentUser, AUTH_HEADERS } from "./_auth.mjs";
+import { authResp, currentUser, AUTH_HEADERS, aFonction } from "./_auth.mjs";
 import { factureFromPage } from "./_facture.mjs";
 import { getNamedStore } from "./_blobs.mjs";
 
@@ -79,7 +79,8 @@ export const handler = async (event) => {
 
   const me = await currentUser(event);
   if (!me) return authResp(401, { error: "Connexion requise." });
-  if (me.user.role !== "Administrateur") return authResp(403, { error: "Réservé aux administrateurs." });
+  // Administrateur, ou compte à qui la facturation a été confiée (aFonction, _auth.mjs).
+  if (!aFonction(me, "facturation")) return authResp(403, { error: "Réservé aux administrateurs." });
 
   let store = null;
   const ouvrir = async () => (store = store || await getNamedStore(event, PAIEMENTS_STORE));

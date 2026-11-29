@@ -380,6 +380,20 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `pv` ne correspond plus (mot de passe changé) et tout jeton portant `purpose` (lien de réinitialisation, invitation). Les jetons sans `pv`
   (connexions antérieures à la 1.35.1, appel interne de `facture-auto`) restent admis jusqu'à leur expiration.
 
+### Fonctions confiées (administrateur secondaire) — `_auth.mjs`, `admin-users.mjs`
+- `FONCTIONS = ["comptes", "facturation"]` : propriété Notion « Fonctions déléguées » du compte (texte), lue par `userFromPage` (`fonctions`, `public`).
+  `aFonction(found, f)` : administrateur → oui ; autre compte → seulement ce qu'on lui a confié, jamais désactivé ni client public.
+  **Seul le super-administrateur** (`SUPER_ADMIN_EMAIL`) en donne ou en retire : `admin-users` action `set_fonctions` (fiche : `fcFctComptes`, `fcFctFact`).
+- **Comptes** (`admin-users`, `signup-link`) : `ACTIONS_DELEGUE`, `assainirPourDelegue(action, corps)` (seuls champs retenus : nom, groupe, statut,
+  partage ; création en Collaborateur ou Test aux valeurs par défaut ; mot de passe toujours généré) et `intouchablePourDelegue(cible, moi)`
+  (administrateur, autre délégué, client public, soi-même) — purs et testés.
+- **Facturation** : `factures-admin` (portée de l'administrateur : cercle interne, jamais les clients publics), `facture-paiement`,
+  `facture-relance`, `contacts`. **Jamais délégués** : statistiques, assistance, profils & modules, tarifs / offres, avoir, suppression et
+  attribution de facture, réglages de bienvenue, diagnostic PayPal (vérifié par `tests/delegation.test.mjs`).
+- Écran : `moncompte` renvoie `fonctions` ; `viewAccount()` montre les rubriques (`delComptes`, `delFact`, titre « Fonctions confiées ») ; classe
+  `cpt-delegue` (fenêtre et fiche) + règles de `compte.css` masquent les champs réservés ; `compte-facturation.js` `delegue()`.
+  **Toute nouvelle route d'administration reste à l'administrateur tant qu'on ne décide pas de la déléguer.**
+
 ### Application installable
 - `manifest.webmanifest` (servi en `application/manifest+json`, voir `netlify.toml`) + `icones/` : `icone-192.png`, `icone-512.png`,
   `icone-masque-512.png` (fond plein, dessin à 80 % pour Android), `apple-touch-icon.png` (180 px, sans transparence). Elles sont tirées de

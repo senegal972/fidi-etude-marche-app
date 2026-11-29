@@ -89,7 +89,29 @@ export function userFromPage(page) {
     recherches: readNumber(p["Recherches utilisées"]) ?? 0,
     derniereRef: readText(p["Dernière réf éditée"]),
     expire:     (p["Expire le"] && p["Expire le"].date && p["Expire le"].date.start) || "",
+    fonctions:  lireFonctions(readText(p[PROP_FONCTIONS])),
+    public:     /^public$/i.test(readSelect(p["Écosystème"]) || ""),
   };
+}
+
+// ── Fonctions déléguées (administrateur secondaire) ─────────────────────────────────────────────────────────────
+// Le super-administrateur confie à un compte une ou deux rubriques qu'il est seul à avoir : « comptes » (gestion limitée des comptes)
+// et « facturation » (suivi des factures). Propriété Notion « Fonctions déléguées » (texte : clés séparées par des virgules).
+// Statistiques, assistance, profils & modules, grilles de tarifs ne se délèguent pas.
+export const FONCTIONS = ["comptes", "facturation"];
+export const PROP_FONCTIONS = "Fonctions déléguées";
+export function lireFonctions(v) {
+  const liste = Array.isArray(v) ? v : String(v || "").split(/[\s,;]+/);
+  return FONCTIONS.filter((f) => liste.some((x) => String(x).trim().toLowerCase() === f));
+}
+// found = résultat de currentUser(). L'administrateur a toutes les fonctions ; un autre compte, celles qu'on lui a confiées —
+// jamais un compte désactivé, ni un client de l'écosystème public.
+export function aFonction(found, fonction) {
+  const u = found && found.user;
+  if (!u || !FONCTIONS.includes(fonction)) return false;
+  if (u.role === "Administrateur") return true;
+  if (u.statut === "Désactivé" || u.public) return false;
+  return Array.isArray(u.fonctions) && u.fonctions.includes(fonction);
 }
 
 // Compte éphémère expiré : rôle « Éphémère » dont la date « Expire le » est dépassée

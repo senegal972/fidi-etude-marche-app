@@ -12,7 +12,7 @@
 
 import crypto from "node:crypto";
 import { DB, P, hasToken, queryDatabase, updatePage } from "./_notion.mjs";
-import { authResp, currentUser } from "./_auth.mjs";
+import { authResp, currentUser, aFonction } from "./_auth.mjs";
 import { getNamedStore } from "./_blobs.mjs";
 
 export const CONTACTS_STORE = "fidi-contacts";
@@ -57,7 +57,8 @@ export const handler = async (event) => {
 
   const me = await currentUser(event);
   if (!me) return authResp(401, { error: "Connexion requise." });
-  if (me.user.role !== "Administrateur") return authResp(403, { error: "Réservé aux administrateurs." });
+  // Administrateur, ou compte à qui la facturation a été confiée (aFonction, _auth.mjs).
+  if (!aFonction(me, "facturation")) return authResp(403, { error: "Réservé aux administrateurs." });
 
   try {
     if (event.httpMethod === "GET") {

@@ -197,3 +197,17 @@
 .cpt-mdp-etat{font-size:.86rem;min-height:1.2rem;color:#5b6573;}
 .cpt-mdp-erreur{color:#a12020;}
 .cpt-mdp-ok{color:#17663a;font-weight:600;}
+
+/* Fonctions confiées (fiche de compte, super-administrateur) */
+.cpt-fonctions{border-top:1px solid #e6e9ee;padding-top:.6rem;margin-top:.2rem;}
+.cpt-fonction{display:flex;gap:.5rem;align-items:flex-start;font-size:.8rem;color:#3a4656;margin-bottom:.35rem;cursor:pointer;}
+.cpt-fonction input{flex:none;margin-top:.15rem;}
+/* Compte à qui une rubrique a été confiée : ce qui reste à l'administrateur n'est pas montré (le serveur le refuse de toute façon). */
+.cpt-delegue [onclick*="FidiBienvenue.basculer"],.cpt-delegue [onclick*="tabProfils"],.cpt-delegue [onclick*="adminDelete"],
+.cpt-delegue [class*="col"]:has(> #adCredits),.cpt-delegue [class*="col"]:has(> #adQuota),.cpt-delegue [class*="col"]:has(> #adTarifGroup),
+.cpt-delegue [class*="col"]:has(> #adEcosysteme),.cpt-delegue [class*="col"]:has(#adIllimite),.cpt-delegue [class*="col"]:has(> #adExpire),
+.cpt-delegue #adRole option[value="Administrateur"],.cpt-delegue #adRole option[value="Éphémère"]{display:none!important;}
+.cpt-delegue [class*="col"]:has(> #fcRole),.cpt-delegue [class*="col"]:has(> #fcCredits),.cpt-delegue [class*="col"]:has(> #fcQuota),
+.cpt-delegue [class*="col"]:has(#fcIllimite),.cpt-delegue [class*="col"]:has(> #fcEcosysteme),.cpt-delegue [class*="col"]:has(> #fcTarif),
+.cpt-delegue [class*="col"]:has(> #fcTemplate),.cpt-delegue [class*="col"]:has(#fcEncaisse),.cpt-delegue [class*="col"]:has(> #fcCommission),
+.cpt-delegue [class*="col"]:has(> #fcExpire),.cpt-delegue [onclick*="ficheDelete"],.cpt-delegue [onclick*="ficheSupprimer"]{display:none!important;}

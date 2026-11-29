@@ -5,7 +5,7 @@
 // Réservé aux administrateurs.
 
 import { DB, P, hasToken, updatePage, queryDatabase, ensureProperty } from "./_notion.mjs";
-import { authResp, currentUser } from "./_auth.mjs";
+import { authResp, currentUser, aFonction } from "./_auth.mjs";
 import { factureFromPage, reqOrigin } from "./_facture.mjs";
 
 export const handler = async (event) => {
@@ -16,7 +16,8 @@ export const handler = async (event) => {
 
   const me = await currentUser(event);
   if (!me) return authResp(401, { error: "Connexion requise." });
-  if (me.user.role !== "Administrateur") return authResp(403, { error: "Réservé aux administrateurs." });
+  // Administrateur, ou compte à qui la facturation a été confiée (aFonction, _auth.mjs).
+  if (!aFonction(me, "facturation")) return authResp(403, { error: "Réservé aux administrateurs." });
 
   let b; try { b = JSON.parse(event.body || "{}"); } catch { return authResp(400, { error: "JSON invalide" }); }
   const ref = String(b.ref || "").trim();
