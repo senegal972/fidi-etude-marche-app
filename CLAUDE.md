@@ -149,6 +149,9 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   les familles masquent des options. Libellés de surface : `SURFACES` ; modèles : `MODELES_BASE`.
 - Sources du récapitulatif : `SOURCES` — **à tenir à jour** quand l'analyse interroge une nouvelle source.
 - Aucun brouillon restauré à l'ouverture : les champs restent vidés par `fidiResetSearchFields`.
+  **Exception : une étude rouverte.** `reopenEtude` appelle `fidiSaisieDepuisEtude(inputs, d)` (index.html) : adresse, ou référence cadastrale
+  (`inputs.cadastre`, posé par `lancerAnalyse` ; à défaut lue dans le libellé « Parcelle AB 0123 — Commune (CP) »), nature, surface, périmètre.
+  L'analyse n'est jamais relancée d'office.
   Seuls les modèles de critères sont stockés (`localStorage` `fidi_em_modeles`, jamais d'adresse).
 - Le contrôle de saisie (adresse ou commune/section/parcelle vides) intercepte le clic et la touche Entrée
   en phase de capture, avant `lancerAnalyse()`.

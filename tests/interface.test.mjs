@@ -167,3 +167,14 @@ test("barre du haut : enseigne et produit sur deux lignes sur grand écran, une 
   assert.match(css, /@media \(min-width:769px\)\{\s*\.marque-produit\{display:block;white-space:nowrap;/);
   assert.ok(css.includes(".marque-sep{display:none;}") && js.includes("sep.className = 'marque-sep'"));
 });
+
+test("étude rouverte : le formulaire retrouve l'adresse ou la référence cadastrale, sans lancer d'analyse", () => {
+  const html = readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  const f = html.slice(html.indexOf("function fidiSaisieDepuisEtude"), html.indexOf("// Parcelle déjà saisie dans la recherche"));
+  assert.ok(f.length > 500);
+  assert.match(f, /fidiChoisirParcelle\(\{ commune: cad\.commune, section: cad\.section, numero: cad\.numero \}\)/);
+  assert.match(f, /champ\.value = adresse/);
+  assert.doesNotMatch(f, /lancerAnalyse\(/, "une analyse consomme un essai : elle n'est jamais lancée d'office");
+  assert.match(html, /try \{ fidiSaisieDepuisEtude\(inputs, d\); \} catch\(e\)\{\}/);
+  assert.match(html, /window\.__fidiInputs\.cadastre = \{ section: ps\.section, numero: ps\.numero/);
+});
