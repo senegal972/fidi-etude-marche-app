@@ -182,6 +182,27 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   affiché « indicatif (règles de la zone) ». État par étude : `__fidiData.implantation.valeurs` (dont `voirie`).
 - Le stationnement n'est pas dessiné (surface seulement). Tests : `tests/implantation.test.mjs`.
 
+### Zonages réglementaires outre-mer — `_zonages_sources.mjs`, `_zonages.mjs`, `zonages.mjs`, `zonages.js` / `zonages.css`
+- Territoires : 971, 972, 973, 978 (`territoireDe(insee)`) ; ailleurs le bloc n'apparaît pas. Quatre zonages : forêt publique (ONF, **bloquant**),
+  50 pas géométriques, archéologie (ZPPA), zone agricole (**sous conditions**).
+- **Catalogue = données seulement** (`_zonages_sources.mjs` : services, couches, champs, arrêtés archéologiques par code INSEE, règles affichées,
+  réserves, `VERIFIE_LE`). Il vient de l'application « Implantation & Faisabilité » (dépôt REA, `apps/implantation-faisabilite/donnees/sources.json`),
+  qu'une tâche mensuelle tient à jour : **reprendre ses évolutions ici** (non automatisé). Codes de commune vérifiés sur geo.api.gouv.fr.
+- **Logique pure** (`_zonages.mjs`, testée sans réseau) : `controler({ terrain, insee, commune }, lire)` → `{ couvert, niveau, zonages[], reserves }`.
+  États : `present`, `absent`, `non_releve`, `arrete_carte`. **« Absent » exige que toutes les sources du zonage aient répondu** ; une source
+  coupée → `non_releve` (ou `partiel:true` si le zonage est trouvé par une autre). Surfaces estimées par un semis d'environ 900 points
+  (`terrainDe`), affichées « environ ». 50 pas : couche officielle Karugeo en Guadeloupe, sinon bande de `LARGEUR_50_PAS_M` (81,20 m) depuis
+  `BDTOPO_V3:limite_terre_mer`, `indicatif:true`. Sans contour : carré de 20 m au point, `au_point:true`.
+- **Route** `POST /api/zonages { geometrie, insee, commune }` (session exigée) : seules les lectures réseau. IGN : emprise en latitude / longitude,
+  ordre sud, ouest, nord, est (`urlIgn`) ; plateformes régionales : deux formes d'appel (`urlsRegion`), géométries rendues en UTM ramenées en
+  degrés (`versGeo`). Fichier archéologique de la DAC Guadeloupe (3,3 Mo, 645 zones dont Saint-Martin) gardé 7 jours en mémoire et dans Blobs
+  `fidi-zonages`. XML d'exception, 401 ou délai = `{ ok:false, raison }`.
+- **Écran** : `FidiZonages.charger(lat, lon, geometrie)` appelé quand la parcelle est connue (ou sans contour) ; bloc `#zonagesInfo`
+  (`data-flag="zonages"`, module de profil `zonages`), relevé posé dans `__fidiData.zonages` ; `htmlRapport(r)` pour le rapport A4 (case
+  d'impression `zonages`). Non fait : les parcelles supplémentaires d'un terrain ne sont pas contrôlées (parcelle principale seulement) ; le
+  relevé n'est pas enregistré dans Notion (il est refait à la réouverture) ; atlas des patrimoines et recueils des actes non dépouillés.
+  Tests : `tests/zonages.test.mjs`.
+
 ### Valoriser le bien — `valorisation.js` / `valorisation.css` (`FidiValorisation`)
 - Bouton `#btnValoriser` de la carte « Estimation vénale » → `ouvrir()` : fenêtre `#valoModal` (composition, surfaces par pièce, annexes, atouts).
   `calculer(fiche, avant, prixM2)` (pur, testé) : **valeur × (1 + Σ % des atouts) + Σ surface × coefficient × prix au m²**, sur les trois bornes ;

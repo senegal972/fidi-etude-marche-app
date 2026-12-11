@@ -29,7 +29,7 @@
   // Sources affichées dans le récapitulatif — à tenir à jour avec les données réellement
   // interrogées par l'analyse (voir aussi la page « Sources officielles » du rapport A4).
   var SOURCES = ['DVF', 'Cadastre IGN', 'Urbanisme GPU', 'INSEE', 'ADEME DPE', 'Géorisques',
-                 'Carte des loyers', 'Fiscalité & sécurité'];
+                 'Carte des loyers', 'Fiscalité & sécurité', 'Zonages outre-mer'];
 
   var MODELES_BASE = [
     { nom: 'Maison — quartier', typeLabel: 'Maison', perimetre: 'rayon_500m' },

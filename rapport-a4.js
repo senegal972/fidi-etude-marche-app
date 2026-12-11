@@ -591,6 +591,7 @@
       + '<div class="rpt-note">Sources : IGN Géoplateforme, Géoportail de l\'Urbanisme, cadastre Etalab.</div></div>')
       + (imprime('enrichissement') ? cloneBloc('enrichLocalOut', 'Enrichissement : Géorisques + ONF + IDG régionale') : '')
       + (imprime('usagesols') ? daafOnfBlock() : '')
+      + (imprime('zonages') && window.FidiZonages ? FidiZonages.htmlRapport(d.zonages) : '')
       + (imprime('aleas') ? aleasBlock() : '');
   }
 
@@ -640,6 +641,7 @@
     { key: 'localisation', label: 'Localisation · Cadastre & Urbanisme', el: 'mapCard' },
     { key: 'enrichissement', label: 'Enrichissement : Géorisques + ONF + IDG régionale', el: 'enrichLocalOut', motif: 'masqué : bouton « Enrichir »' },
     { key: 'usagesols', label: 'Usage des sols : DAAF & ONF', el: 'daafOnfInfo' },
+    { key: 'zonages', label: 'Zonages réglementaires du terrain (outre-mer)', el: 'zonagesInfo' },
     { key: 'aleas', label: 'Localisation et détails des aléas', el: 'aleasPprWrap' },
     { key: 'bati', label: 'Caractéristiques du bâti (DPE détaillés)', el: 'batimentBody', root: 'batimentSection' },
     { key: 'permis', label: 'Permis de construire & logements neufs', el: 'permisBody', root: 'permisSection' },

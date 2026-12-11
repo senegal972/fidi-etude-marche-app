@@ -1,9 +1,10 @@
 {
   "name": "Étude de marché & Avis de valeur — Optimmo Dom",
-  "version": "1.64.2",
-  "build_date": "2026-12-11T09:00:00-04:00",
-  "build_label": "Versions d'une étude gardées avant relance",
+  "version": "1.65.0",
+  "build_date": "2026-12-11T14:00:00-04:00",
+  "build_label": "Zonages réglementaires outre-mer",
   "changelog": [
+    "1.65.0 — Étude de marché · nouveau bloc « Zonages réglementaires du terrain » pour la Martinique, la Guadeloupe, la Guyane et Saint-Martin, sous « Usage des sols » et dans le rapport A4. Quatre contrôles sur le contour de la parcelle : forêt publique gérée par l'ONF, 50 pas géométriques (délimitation officielle en Guadeloupe, bande calculée de 81,20 m ailleurs, dite indicative), archéologie (zones de présomption de prescription : carte numérique en Guadeloupe, à Saint-Martin et à Rémire-Montjoly ; arrêté existant et carte à lire en PDF pour les cinq communes de Martinique concernées et pour Cayenne), zone agricole (zone A du PLU, parcelles déclarées). Chaque ligne dit « Présent », « Absent », « Non relevé » ou « Arrêté existant, carte à lire », avec la surface concernée, la règle, la source et la date ; un niveau d'ensemble (bloquant, sous conditions, relevé incomplet, aucun zonage relevé) et les réserves. Une source qui ne répond pas donne « Non relevé », jamais « Absent ». Contrôle indicatif : il ne remplace ni le certificat d'urbanisme ni l'instruction du permis.",
     "1.64.2 — Mon compte · la fiche d'un compte, vue par un utilisateur à qui la gestion des comptes est confiée, ne montre plus le bloc « encaissement pour ce collaborateur » : il ne pouvait pas le modifier (le serveur l'ignorait déjà), l'écran ne le propose plus.",
     "1.64.1 — Versions d'une étude · correction : la route qui garde les copies n'était pas joignable en ligne (sa redirection était déclarée après la règle générale du site), si bien qu'aucune copie n'était gardée avec la 1.64.0. Elle répond maintenant.",
     "1.64.0 — Étude de marché · avant chaque relance d'une étude rouverte, ce qui était à l'écran est gardé en copie (dix copies au plus par étude). Une tuile « Versions » apparaît dans le bandeau de l'étude dès qu'il y en a : on y voit la date, l'auteur de la relance, l'adresse, la surface et l'estimation de chaque copie ; « Voir » l'affiche à l'écran, « Sauvegarder » la remet à la place de la version actuelle — qui est elle-même gardée avant d'être remplacée. Les droits sont ceux du dossier : voir une copie suppose de pouvoir voir l'étude, en garder ou en supprimer une de pouvoir la modifier.",

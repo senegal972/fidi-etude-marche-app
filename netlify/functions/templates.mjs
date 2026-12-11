@@ -31,6 +31,7 @@ export const MODULES = [
   { key: "implantation", label: "Schéma d'implantation", groupe: "Localisation et terrain" },
   { key: "enrichir", label: "Enrichissement local (Géorisques, ONF, données régionales)", groupe: "Localisation et terrain" },
   { key: "pprn", label: "Localisation et détail des aléas au point indiqué (PPR)", groupe: "Localisation et terrain" },
+  { key: "zonages", label: "Zonages réglementaires outre-mer (archéologie, 50 pas, forêt publique, zone agricole)", groupe: "Localisation et terrain" },
   // Contexte
   { key: "georisques", label: "Risques (Géorisques)", groupe: "Contexte" },
   { key: "dpe", label: "DPE / ADEME", groupe: "Contexte" },
@@ -57,7 +58,7 @@ const SYSTEM = [
   { slug: "banque", name: "Banque", is_system: true,
     flags: withOn(allFlags(false), ["synthese", "score", "graphiques", "estimation_venale", "dvf", "georisques", "pprn", "dpe", "batiment", "territoire", "export_pdf", "avis_valeur", "enrichir", "note"]) },
   { slug: "promoteur", name: "Bureau d'études / Promoteur", is_system: true,
-    flags: withOn(allFlags(false), ["synthese", "urbanisme", "cadastre", "regles_plu", "potentiel_foncier", "implantation", "enrichir", "dvf", "estimation_venale", "georisques", "pprn", "permis", "export_pdf", "note"]) },
+    flags: withOn(allFlags(false), ["synthese", "urbanisme", "cadastre", "regles_plu", "potentiel_foncier", "implantation", "enrichir", "dvf", "estimation_venale", "georisques", "pprn", "zonages", "permis", "export_pdf", "note"]) },
 ];
 
 // Base Notion « Templates » (créée sous « FIDI — Études de marché & Avis de valeur »).

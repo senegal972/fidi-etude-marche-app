@@ -383,6 +383,11 @@
   status = 200
 
 [[redirects]]
+  from   = "/api/zonages"
+  to     = "/.netlify/functions/zonages"
+  status = 200
+
+[[redirects]]
   from   = "/api/etude-versions"
   to     = "/.netlify/functions/etude-versions"
   status = 200

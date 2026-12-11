@@ -34,6 +34,7 @@
 <link href="/valorisation.css" rel="stylesheet"/>
 <link href="/mes-documents.css" rel="stylesheet"/>
 <link href="/assistance.css" rel="stylesheet"/>
+<link href="/zonages.css" rel="stylesheet"/>
 <link href="/presentation.css" rel="stylesheet"/>
 <link href="/compte-statistiques.css" rel="stylesheet"/>
 <link href="/compte.css" rel="stylesheet"/>
@@ -1350,7 +1351,7 @@ window.FidiFlags = (function(){
     estimationRow:'estimation_venale', dpeContainer:'dpe', rendementRow:'loyers_marche',
     transProchesRow:'dvf', topComparRow:'dvf',
     syntheseRow:'synthese', scoreRow:'score', constructInfo:'regles_plu', implantationRow:'implantation',
-    contexteLocalRow:'contexte_local', batimentSection:'batiment', permisSection:'permis', financeSection:'finance',
+    contexteLocalRow:'contexte_local', batimentSection:'batiment', permisSection:'permis', financeSection:'finance', zonagesInfo:'zonages',
     entrepriseSection:'entreprise', etudeNoteWrap:'note', btnAvisRes:'avis_valeur', ddResBar:'export_pdf'
   };
   function _style(){ if(injected) return; injected=true; try{ var s=document.createElement('style'); s.textContent='.flag-hidden{display:none!important}'; document.head.appendChild(s); }catch(e){} }
@@ -3769,6 +3770,8 @@ async function loadGpuInfo(lat, lon){
       if(f){
         const p = f.properties;
         if(window.__fidiGpu){ window.__fidiGpu.parcelle = p; window.__fidiGpu.parcelleGeom = f.geometry; }
+        // Zonages réglementaires (archéologie, 50 pas, forêt publique, zone agricole) sur le contour de la parcelle.
+        try { if(window.FidiZonages && FidiZonages.charger) FidiZonages.charger(lat, lon, f.geometry); } catch(e){}
         // La contenance est maintenant connue → RE-GÉNÈRE les tableaux de décote avec la
         // bonne surface (réduction ≤ 2 500 m² incluse) puis auto-remplit les champs.
         try {
@@ -3800,9 +3803,11 @@ async function loadGpuInfo(lat, lon){
         try { refreshExtraParcellesUI(); } catch(e){}
       } else {
         elParc.innerHTML = '<span class="text-muted">Parcelle introuvable à ce point.</span>';
+        try { if(window.FidiZonages && FidiZonages.charger) FidiZonages.charger(lat, lon, null); } catch(e){} // sans contour : contrôle au point
       }
     })
-    .catch(()=>{ if(elParc) elParc.innerHTML='<span class="text-muted">Cadastre indisponible.</span>'; });
+    .catch(()=>{ if(elParc) elParc.innerHTML='<span class="text-muted">Cadastre indisponible.</span>';
+      try { if(window.FidiZonages && FidiZonages.charger) FidiZonages.charger(lat, lon, null); } catch(e){} });
 }
 
 // Dessine le calque zonage PLU sur l'emprise visible (API GPU, polygones colorés)
@@ -6661,6 +6666,7 @@ function copyShareUrl(){
 <script src="/compte-profils.js" defer></script>
 <script src="/etude-actions.js" defer></script>
 <script src="/etude-versions.js" defer></script>
+<script src="/zonages.js" defer></script>
 <script src="/valorisation.js" defer></script>
 <script src="/mes-documents.js" defer></script>
 <script src="/assistance.js" defer></script>

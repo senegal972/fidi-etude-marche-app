@@ -1,0 +1,27 @@
+/* Zonages réglementaires du terrain (zonages.js). Règles ≤ 768 px dans mobile.css. */
+.zn-bloc{margin-top:.75rem;border:1px solid #dfe3e9;border-radius:12px;background:#fff;padding:.85rem 1rem;}
+.zn-tete{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.3rem;}
+.zn-tete h4{margin:0;font-size:1rem;font-weight:700;color:var(--fidi-blue,#0C447C);}
+.zn-tete h4 i{margin-right:.4rem;}
+.zn-niveau{margin-left:auto;font-size:.76rem;font-weight:700;border-radius:999px;padding:.15rem .7rem;white-space:nowrap;}
+.zn-niv-bloquant{background:#fde8e6;color:#8a1c16;}
+.zn-niv-conditions{background:#fdf0dd;color:#7a4b06;}
+.zn-niv-incomplet{background:#eceff3;color:#465264;}
+.zn-niv-compatible{background:#e3f3ec;color:#0b5c44;}
+.zn-note{margin:0 0 .6rem;font-size:.82rem;color:#465264;}
+.zn-tableau{overflow-x:auto;}
+.zn-tableau table{width:100%;border-collapse:collapse;font-size:.86rem;}
+.zn-tableau thead th{font-size:.72rem;text-transform:uppercase;letter-spacing:.4px;color:#5b6675;font-weight:700;padding:.35rem .5rem;border-bottom:1px solid #dfe3e9;text-align:left;}
+.zn-tableau tbody th,.zn-tableau tbody td{padding:.55rem .5rem;border-bottom:1px solid #eef1f5;vertical-align:top;text-align:left;}
+.zn-tableau tbody th{font-weight:700;color:#1f2a3a;width:11rem;}
+.zn-etat{width:13rem;}
+.zn-pastille{display:inline-block;font-weight:700;font-size:.78rem;border-radius:999px;padding:.1rem .6rem;}
+.zn-etat small{display:block;margin-top:.2rem;color:#465264;font-size:.76rem;}
+.zn-present .zn-pastille,.zn-arrete_carte .zn-pastille{background:#fdf0dd;color:#7a4b06;}
+.zn-bloquant .zn-pastille{background:#fde8e6;color:#8a1c16;}
+.zn-absent .zn-pastille{background:#e3f3ec;color:#0b5c44;}
+.zn-non_releve .zn-pastille{background:#eceff3;color:#465264;}
+.zn-detail{color:#3a4656;overflow-wrap:anywhere;}
+.zn-regle{margin-top:.3rem;color:var(--fidi-blue,#0C447C);}
+.zn-source{margin-top:.3rem;font-size:.74rem;color:#5b6675;}
+.zn-reserves{margin:.6rem 0 0;padding-left:1.1rem;font-size:.76rem;color:#5b6675;}
