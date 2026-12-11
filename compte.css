@@ -210,4 +210,4 @@
 .cpt-delegue [class*="col"]:has(> #fcRole),.cpt-delegue [class*="col"]:has(> #fcCredits),.cpt-delegue [class*="col"]:has(> #fcQuota),
 .cpt-delegue [class*="col"]:has(#fcIllimite),.cpt-delegue [class*="col"]:has(> #fcEcosysteme),.cpt-delegue [class*="col"]:has(> #fcTarif),
 .cpt-delegue [class*="col"]:has(> #fcTemplate),.cpt-delegue [class*="col"]:has(#fcEncaisse),.cpt-delegue [class*="col"]:has(> #fcCommission),
-.cpt-delegue [class*="col"]:has(> #fcExpire),.cpt-delegue [onclick*="ficheDelete"],.cpt-delegue [onclick*="ficheSupprimer"]{display:none!important;}
+.cpt-delegue [class*="col"]:has(> #fcExpire),.cpt-delegue .cpt-encaisse,.cpt-delegue [onclick*="ficheDelete"],.cpt-delegue [onclick*="ficheSupprimer"]{display:none!important;}

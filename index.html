@@ -7326,7 +7326,7 @@ window.Compte = (function(){
             '</select>'+
             '<div class="text-muted" style="font-size:.66rem;">Profil type (banque, promoteur…) : active/désactive des modules pour ce client.</div></div>'+
         '</div>'+
-        '<div class="border rounded p-2 mt-3" style="background:#f5f9f5;">'+
+        '<div class="border rounded p-2 mt-3 cpt-encaisse" style="background:#f5f9f5;">'+
           '<div class="form-check"><input id="fcEncaisse" type="checkbox" class="form-check-input"'+(u.fidi_encaisse?' checked':'')+'><label class="form-check-label small fw-semibold" for="fcEncaisse">FIDI encaisse pour ce collaborateur (solution de portage)</label></div>'+
           '<div class="row g-2 align-items-end mt-1"><div class="col-6"><label class="form-label small mb-0">Commission de la plateforme (%)</label><input id="fcCommission" type="number" min="0" max="100" step="0.5" class="form-control form-control-sm" value="'+(u.commission!=null?u.commission:25)+'"></div>'+
           '<div class="col-6 small text-muted">La plateforme encaisse le règlement, garde la commission, reverse le reste au collaborateur.</div></div>'+

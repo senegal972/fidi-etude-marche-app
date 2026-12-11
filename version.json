@@ -1,9 +1,10 @@
 {
   "name": "Étude de marché & Avis de valeur — Optimmo Dom",
-  "version": "1.64.1",
-  "build_date": "2026-11-30T12:00:00-04:00",
+  "version": "1.64.2",
+  "build_date": "2026-12-11T09:00:00-04:00",
   "build_label": "Versions d'une étude gardées avant relance",
   "changelog": [
+    "1.64.2 — Mon compte · la fiche d'un compte, vue par un utilisateur à qui la gestion des comptes est confiée, ne montre plus le bloc « encaissement pour ce collaborateur » : il ne pouvait pas le modifier (le serveur l'ignorait déjà), l'écran ne le propose plus.",
     "1.64.1 — Versions d'une étude · correction : la route qui garde les copies n'était pas joignable en ligne (sa redirection était déclarée après la règle générale du site), si bien qu'aucune copie n'était gardée avec la 1.64.0. Elle répond maintenant.",
     "1.64.0 — Étude de marché · avant chaque relance d'une étude rouverte, ce qui était à l'écran est gardé en copie (dix copies au plus par étude). Une tuile « Versions » apparaît dans le bandeau de l'étude dès qu'il y en a : on y voit la date, l'auteur de la relance, l'adresse, la surface et l'estimation de chaque copie ; « Voir » l'affiche à l'écran, « Sauvegarder » la remet à la place de la version actuelle — qui est elle-même gardée avant d'être remplacée. Les droits sont ceux du dossier : voir une copie suppose de pouvoir voir l'étude, en garder ou en supprimer une de pouvoir la modifier.",
     "1.63.1 — Étude de marché · une étude rouverte, corrigée par « Modifier » puis relancée, garde sa référence et son auteur : elle met à jour son dossier au lieu d'en créer un second. Cela vaut tant que l'étude reste dans la même commune (le code de la commune fait partie de la référence) ; une autre commune, ou le bouton « Nouvelle étude », donne une étude neuve avec sa propre référence.",

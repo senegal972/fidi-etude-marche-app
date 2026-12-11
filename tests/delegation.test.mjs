@@ -69,3 +69,9 @@ test("routes : le contrôle vient avant tout ; ce qui est réservé à l'adminis
     assert.doesNotMatch(lire(f), /aFonction\(/, f + " reste à l'administrateur");
   }
 });
+
+test("écran : la fiche vue par un délégué ne montre ni crédits, ni rôle, ni encaissement pour compte", () => {
+  const css = fs.readFileSync(new URL("../compte.css", import.meta.url), "utf8"), html = fs.readFileSync(new URL("../index.html", import.meta.url), "utf8");
+  for (const sel of ["#fcRole", "#fcCredits", "#fcQuota", "#fcIllimite", "#fcEcosysteme", "#fcTarif", "#fcTemplate", "#fcCommission", ".cpt-encaisse"]) assert.ok(css.includes(".cpt-delegue") && css.includes(sel), sel + " reste visible pour un délégué");
+  assert.match(html, /class="border rounded p-2 mt-3 cpt-encaisse"/);
+});
