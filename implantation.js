@@ -139,6 +139,13 @@
     ['places', 'parking_m2', 'logements', 'retiresEspaces'].forEach((k) => { res[k] = somme(k); });
     res.pleineTerre_m2 = resultats.some((r) => r.pleineTerre_m2 != null) ? somme('pleineTerre_m2') : null;
     res.libre_m2 = somme('libre_m2');
+    res.retire_m2 = somme('retire_m2'); res.restant_m2 = somme('restant_m2');
+    res.implantation = !resultats.some((r) => r.implantation === false);
+    const parCle = new Map();
+    resultats.forEach((r) => (r.secteurs || []).forEach((x) => {
+      if (parCle.has(x.cle)) parCle.get(x.cle).m2 += x.m2; else parCle.set(x.cle, Object.assign({}, x, { runs: [] }));
+    }));
+    res.secteurs = Array.from(parCle.values());
     const voies = resultats.filter((r) => r.voirie);
     res.voirie = voies.length ? { largeur: voies[0].voirie.largeur, surface: voies.reduce((t, r) => t + r.voirie.surface, 0), longueur: voies.reduce((t, r) => t + r.voirie.longueur, 0), runs: [] } : null;
     return res;
@@ -182,7 +189,34 @@
     return features.map((f, i) => ({ feature: f, part: tot ? compte[i] / tot : 0 })).sort((x, y) => y.part - x.part);
   }
 
-  // Calcul complet. p : { geoms, contenance, emprisePct, empriseNonReglementee, reculVoie,
+  // Reporte un polygone (anneaux en coordonnées de grille u, v) sur la grille : 1 dans chaque cellule dont le centre est dedans.
+  // Balayage ligne par ligne (règle pair-impair) : rapide même pour un contour de plusieurs milliers de points.
+  function remplir(m, anneaux, mnu, mnv, cell, nu, nv) {
+    const lignes = new Array(nv);
+    anneaux.forEach((r) => {
+      for (let i = 0, n = r.length; i < n; i++) {
+        const a = r[i], b = r[(i + 1) % n];
+        if (a[1] === b[1]) continue;
+        const v0 = Math.min(a[1], b[1]), v1 = Math.max(a[1], b[1]);
+        const j0 = Math.max(0, Math.ceil((v0 - mnv) / cell - 0.5)), j1 = Math.min(nv - 1, Math.floor((v1 - mnv) / cell - 0.5));
+        for (let j = j0; j <= j1; j++) {
+          const v = mnv + (j + 0.5) * cell;
+          if (v < v0 || v >= v1) continue;
+          (lignes[j] || (lignes[j] = [])).push(a[0] + (b[0] - a[0]) * (v - a[1]) / (b[1] - a[1]));
+        }
+      }
+    });
+    for (let j = 0; j < nv; j++) {
+      const xs = lignes[j]; if (!xs) continue;
+      xs.sort((x, y) => x - y);
+      for (let k = 0; k + 1 < xs.length; k += 2) {
+        const i0 = Math.max(0, Math.ceil((xs[k] - mnu) / cell - 0.5)), i1 = Math.min(nu - 1, Math.ceil((xs[k + 1] - mnu) / cell - 0.5) - 1);
+        for (let i = i0; i <= i1; i++) m[j * nu + i] = 1;
+      }
+    }
+  }
+
+  // Calcul complet. p : { secteurs:[{ cle, nom, regle, couleur, retire, geom }], implanter, voisines, geoms, contenance, emprisePct, empriseNonReglementee, reculVoie,
   // reculLimites, voieCotes:[id], niveaux, coef, batiLong, batiLarg, ecart, constructible }
   function compute(p) {
     const polys = toMetres(p.geoms);
@@ -197,6 +231,8 @@
     cotes.forEach((c) => { c.voie = voie.has(c.id); });
     res.noms = p.noms || null;
     res.couleurs = p.couleurs || null;
+    res.contenances = p.contenances || null;
+    res.voisines = p.voisines || null;
     res.geo = polys ? polys.geo : null;
     const rV = Math.max(0, Number(p.reculVoie) || 0), rL = Math.max(0, Number(p.reculLimites) || 0);
     res.voieInconnue = !cotes.some((c) => voie.has(c.id));
@@ -216,14 +252,25 @@
       const nu = Math.ceil((mxu - mnu) / cell), nv = Math.ceil((mxv - mnv) / cell);
       const actifs = cotes.filter((c) => !c.interne);
       const mask = new Uint8Array(nu * nv), maskP = new Uint8Array(nu * nv);
-      let nCell = 0;
+      // Secteurs contraints (zones de PPR, partie du terrain en zone agricole ou naturelle…) : chaque secteur est reporté sur la grille.
+      // « retire » = ôté du terrain constructible ; sinon il est seulement mesuré et dessiné.
+      const retire = new Uint8Array(nu * nv);
+      const g0 = polys.geo;
+      const grilles = (p.secteurs || []).map((sc) => {
+        const m = new Uint8Array(nu * nv);
+        const list = !sc.geom || !sc.geom.coordinates ? [] : (sc.geom.type === 'MultiPolygon' ? sc.geom.coordinates : [sc.geom.coordinates]);
+        list.forEach((rings) => remplir(m, rings.map((r) => r.map((c) => rot((c[0] - g0.lon0) * g0.kx, -(c[1] - g0.lat0) * M_PAR_DEG_LAT))), mnu, mnv, cell, nu, nv));
+        return m;
+      });
+      let nCell = 0, nParc = 0, nRet = 0;
       for (let j = 0; j < nv; j++) {
         const v = mnv + (j + 0.5) * cell;
         for (let i = 0; i < nu; i++) {
           const u = mnu + (i + 0.5) * cell;
           const x = u * cos - v * sin, y = u * sin + v * cos;
           if (!polys.some((rs) => dansPolygone(x, y, rs))) continue;
-          maskP[j * nu + i] = 1;
+          maskP[j * nu + i] = 1; nParc++;
+          if ((p.secteurs || []).some((sc, k) => sc.retire && grilles[k][j * nu + i])) { retire[j * nu + i] = 1; nRet++; continue; }
           if (actifs.every((c) => distSeg(x, y, c.a, c.b) >= reculCote(c))) { mask[j * nu + i] = 1; nCell++; }
         }
       }
@@ -239,12 +286,33 @@
         }
       }
       res._mask = mask; res._maskP = maskP; res.longueur = mxu - mnu; res.largeur = mxv - mnv;
+      // Surface et dessin de chaque secteur, sur la seule emprise du terrain. Les surfaces sont ramenées à la contenance cadastrale.
+      const k2 = nParc ? surface / nParc : 0;
+      res.secteurs = (p.secteurs || []).map((sc, k) => {
+        const m = grilles[k], runs = []; let n = 0;
+        for (let j = 0; j < nv; j++) {
+          let i = 0;
+          while (i < nu) {
+            if (!(m[j * nu + i] && maskP[j * nu + i])) { i++; continue; }
+            let q = i; while (q < nu && m[j * nu + q] && maskP[j * nu + q]) q++;
+            runs.push([i, j, q - i]); n += q - i; i = q;
+          }
+        }
+        return { cle: sc.cle, source: sc.source || '', nom: sc.nom || '', regle: sc.regle || '', effet: sc.effet || '', couleur: sc.couleur || '#868e96', retire: !!sc.retire, m2: n * k2, runs };
+      }).filter((x) => x.m2 > 0.5);
+      res.retire_m2 = nRet * k2;
+      // La voirie interne ne traverse pas un secteur retiré.
+      if (nRet) for (let q = 0; q < maskP.length; q++) if (retire[q]) maskP[q] = 0;
     }
+    if (!res.secteurs) res.secteurs = [];
+    if (res.retire_m2 == null) res.retire_m2 = 0;
+    // Terrain restant à la construction : les règles (emprise, plancher) s'appliquent à ce reste, pas à la partie retirée.
+    res.restant_m2 = Math.max(0, surface - res.retire_m2);
 
     // Emprise : réglementaire, plafonnée par la zone restant après reculs.
     const pct = Number(p.emprisePct);
     const pctOk = Number.isFinite(pct) && pct > 0 && p.emprisePct !== '' && p.emprisePct != null;
-    res.emprise_max_m2 = pctOk ? surface * pct / 100 : (p.empriseNonReglementee ? surface : null);
+    res.emprise_max_m2 = pctOk ? res.restant_m2 * pct / 100 : (p.empriseNonReglementee ? res.restant_m2 : null);
     const dispo = res.constructible_m2 != null ? res.constructible_m2 : surface;
     res.emprise_m2 = res.emprise_max_m2 == null ? null : Math.min(res.emprise_max_m2, dispo);
     res.limite_par = res.emprise_m2 == null ? null : (res.emprise_max_m2 <= dispo ? 'emprise' : 'reculs');
@@ -275,7 +343,12 @@
     const e = Number(p.ecart) >= 0 ? Number(p.ecart) : ECART_DEFAUT;
     res.batiLong = L; res.batiLarg = l; res.ecart = e;
     res.voirie = null; res.places = 0; res.parking_m2 = 0; res.logements = 0;
-    if (res._mask && res.emprise_m2 != null) {
+    // p.implanter === false : on s'en tient aux surfaces (zone restante, emprise, plancher), sans placer de bâtiment, de voirie ni de stationnement.
+    res.implantation = p.implanter !== false;
+    if (!res.implantation && res.emprise_m2 != null && res.pleineTerre_m2 != null && surface - res.pleineTerre_m2 < res.emprise_m2) {
+      res.emprise_m2 = Math.max(0, surface - res.pleineTerre_m2); res.limite_par = 'espaces'; plancher();
+    }
+    if (res._mask && res.emprise_m2 != null && res.implantation) {
       const masque0 = res._mask, { nu, nv, cell } = res;
       const deux = (m, budget) => { res._mask = m; const a = placer(res, L, l, e, budget), b = placer(res, l, L, e, budget); return b.length > a.length ? b : a; };
       const budget0 = Math.floor(res.emprise_m2 / (L * l) + 1e-9);
@@ -498,7 +571,7 @@
 
   function svg(res, voieCotes) {
     if (!res.polys) return '';
-    const W = 640, H = 430, M = 30;
+    const W = 640, H = 430, M = res.voisines && res.voisines.length ? 50 : 30;
     let mnx = Infinity, mxx = -Infinity, mny = Infinity, mxy = -Infinity;
     res.cotes.forEach((c) => [c.a, c.b].forEach((q) => { mnx = Math.min(mnx, q[0]); mxx = Math.max(mxx, q[0]); mny = Math.min(mny, q[1]); mxy = Math.max(mxy, q[1]); }));
     const s = Math.min((W - 2 * M) / Math.max(1, mxx - mnx), (H - 2 * M) / Math.max(1, mxy - mny));
@@ -510,6 +583,26 @@
     const voie = new Set(voieCotes || []);
     res.cotes.forEach((c) => { if (c.voie) voie.add(c.id); });
     let o = '<svg viewBox="0 0 ' + W + ' ' + H + '" xmlns="http://www.w3.org/2000/svg" style="width:100%;height:auto;display:block;background:#fbfcfe;border:1px solid #dfe5ee;border-radius:6px;font-family:Arial,sans-serif;" role="img" aria-label="Schéma indicatif d\'implantation">';
+    // Parcelles voisines du cadastre : situent le terrain parmi ses voisins, chacune avec son numéro.
+    if (res.voisines && res.voisines.length && res.geo) {
+      const g = res.geo, vers = (c) => px((c[0] - g.lon0) * g.kx, -(c[1] - g.lat0) * M_PAR_DEG_LAT);
+      let traits = '', noms = '';
+      res.voisines.forEach((v) => {
+        const list = !v.geom || !v.geom.coordinates ? [] : (v.geom.type === 'MultiPolygon' ? v.geom.coordinates : [v.geom.coordinates]);
+        list.forEach((rings, n) => {
+          const ext = rings[0].map(vers);
+          const xs = ext.map((q) => q[0]), ys = ext.map((q) => q[1]);
+          const x0 = Math.min.apply(null, xs), x1 = Math.max.apply(null, xs), y0 = Math.min.apply(null, ys), y1 = Math.max.apply(null, ys);
+          if (x1 < 0 || x0 > W || y1 < 0 || y0 > H) return;
+          traits += rings.map((r) => 'M' + r.map((c) => fx(vers(c))).join('L') + 'Z').join('');
+          if (n || x1 - x0 < 30 || y1 - y0 < 16) return;
+          const q = placeEtiquette(ext, []);
+          if (q[0] < 16 || q[0] > W - 16 || q[1] < 10 || q[1] > H - 8) return;
+          noms += '<text x="' + q[0].toFixed(1) + '" y="' + (q[1] + 3).toFixed(1) + '" text-anchor="middle" font-size="8.5" fill="#7b8696">' + echapper(v.ref) + '</text>';
+        });
+      });
+      o += '<path d="' + traits + '" fill="#f1f3f7" fill-rule="evenodd" stroke="#b3bcc9" stroke-width=".8"/>' + noms;
+    }
     // Parcelle(s)
     res.polys.forEach((rs) => {
       const d = rs.map((r) => 'M' + r.map((c) => fx(px(c[0], c[1]))).join('L') + 'Z').join('');
@@ -526,6 +619,17 @@
       });
       o += '<path d="' + d + '" fill="#bfe3cd"/>';
     }
+    // Secteurs contraints : teinte soutenue = retiré du terrain constructible ; teinte légère = gardé, soumis à conditions.
+    (res.secteurs || []).slice().sort((a, b) => (a.retire ? 1 : 0) - (b.retire ? 1 : 0)).forEach((sc) => {
+      if (!sc.runs || !sc.runs.length) return;
+      const [mu, mv] = res.origine, c = res.cell;
+      let d = '';
+      sc.runs.forEach((r) => {
+        const u0 = mu + r[0] * c, u1 = mu + (r[0] + r[2]) * c, v0 = mv + r[1] * c, v1 = mv + (r[1] + 1) * c + c * 0.03;
+        d += 'M' + fx(uv(u0, v0)) + 'L' + fx(uv(u1, v0)) + 'L' + fx(uv(u1, v1)) + 'L' + fx(uv(u0, v1)) + 'Z';
+      });
+      o += '<path d="' + d + '" fill="' + sc.couleur + '" fill-opacity="' + (sc.retire ? '.6' : '.14') + '"/>';
+    });
     // Teinte de chaque parcelle par-dessus la zone, pour les distinguer sans masquer les bâtiments.
     if (plusieurs && res.couleurs) res.polys.forEach((rs) => {
       const coul = res.couleurs[rs.geom];
@@ -573,15 +677,16 @@
         o += '<line class="impl-cote no-print" data-cle="' + c.cle + '" x1="' + a[0].toFixed(1) + '" y1="' + a[1].toFixed(1) + '" x2="' + b[0].toFixed(1) + '" y2="' + b[1].toFixed(1) + '" stroke="transparent" stroke-width="16" style="cursor:pointer;"><title>Cliquer : côté sur voie / limite séparative</title></line>';
       }
     });
-    // Nom de chaque parcelle, quand le schéma en montre plusieurs.
-    if (plusieurs) {
+    // Référence cadastrale et contenance de chaque parcelle du terrain, toujours écrites.
+    if (res.noms && res.noms.length) {
       const vus = new Set(), [mu, mv] = res.origine || [0, 0], ce = res.cell;
       const centres = res.batiments.map((b) => uv(mu + (b.i + b.w / 2) * ce, mv + (b.j + b.h / 2) * ce));
       res.polys.forEach((rs) => {
         if (vus.has(rs.geom) || !res.noms[rs.geom]) return;
         vus.add(rs.geom);
         const q = placeEtiquette(rs[0].map((c) => px(c[0], c[1])), centres);
-        o += texteParcelle(q, [res.noms[rs.geom]], (res.couleurs && res.couleurs[rs.geom]) || '#7a1f45');
+        const ct = res.contenances && res.contenances[rs.geom] > 0 ? Math.round(res.contenances[rs.geom]).toLocaleString('fr-FR').replace(/\u202f|\u00a0/g, ' ') + ' m²' : null;
+        o += texteParcelle(q, ct ? [res.noms[rs.geom], ct] : [res.noms[rs.geom]], (plusieurs && res.couleurs && res.couleurs[rs.geom]) || '#7a1f45');
       });
     }
     return o + nordEchelle(W, H, s) + '</svg>';
@@ -654,6 +759,7 @@
       if (!st.voieCotes) st.voieCotes = [];
       if (!st.voieCles) st.voieCles = [];
       if (!st.valeursZones) st.valeursZones = {};
+      if (!st.secteurs) st.secteurs = {};
       return st;
     }
     function surfaceTerrain() {
@@ -717,6 +823,7 @@
           etat: 'ok', code: codeZone(pr), typezone: pr.typezone || '',
           autres: parts.slice(1).filter((x) => x.part >= 0.05).map((x) => ({ code: codeZone(x.feature.properties), part: x.part })),
           part: parts[0].part,
+          zones: parts.filter((x) => x.part >= 0.01 && x.feature && x.feature.geometry).map((x) => ({ code: codeZone(x.feature.properties), typezone: (x.feature.properties || {}).typezone || '', part: x.part, geom: x.feature.geometry })),
         });
       } catch (e) { fin({ etat: 'echec' }); }
     }
@@ -734,7 +841,6 @@
     }
     function preparerZones(parcs) {
       if (reglesClef !== window.__fidiPluRegleClef) { reglesClef = window.__fidiPluRegleClef; reglesLues = new Map(); }
-      if (parcs.length < 2) return;
       parcs.forEach((p) => {
         if (!p.geom) return;
         const cle = clefGeom(p.geom);
@@ -745,6 +851,65 @@
         }
       });
     }
+    // ── Secteurs contraints du terrain et parcelles voisines (lus une fois par terrain) ──
+    let secteursLus = { cle: null, etat: 'attente', secteurs: [], manquants: [] };
+    let voisinesLues = { cle: null, liste: [] };
+    const clefTerrain = (parcs) => parcs.filter((p) => p.geom).map((p) => clefGeom(p.geom)).join('|');
+    function preparerSecteurs(parcs) {
+      const cle = clefTerrain(parcs), S = window.FidiSecteurs;
+      // Sans contour (ou module de lecture absent) : rien à relever, et rien à annoncer.
+      if (!cle || !S) { if (secteursLus.etat !== 'sans') secteursLus = { cle: null, etat: 'sans', secteurs: [], manquants: [] }; return; }
+      if (secteursLus.cle === cle) return;
+      const moi = secteursLus = { cle, etat: 'attente', secteurs: [], manquants: [] };
+      S.pprn(parcs.filter((p) => p.geom).map((p) => p.geom)).then((r) => {
+        if (secteursLus !== moi) return;
+        Object.assign(moi, r);
+        refresh();
+      }).catch(() => { if (secteursLus === moi) { moi.etat = 'echec'; refresh(); } });
+    }
+    // Parcelles du cadastre autour du terrain, pour le situer (service public du cadastre, sans clé).
+    function preparerVoisines(parcs) {
+      const cle = clefTerrain(parcs), S = window.FidiSecteurs;
+      if (!cle || !S || voisinesLues.cle === cle) return;
+      const moi = voisinesLues = { cle, liste: [] };
+      const b = S.emprise(parcs.filter((p) => p.geom).map((p) => p.geom));
+      if (!b) return;
+      const dx = (b[2] - b[0]) * 0.3 + 0.0002, dy = (b[3] - b[1]) * 0.3 + 0.0002;
+      const o = (b[0] - dx).toFixed(6), e = (b[2] + dx).toFixed(6), s = (b[1] - dy).toFixed(6), n = (b[3] + dy).toFixed(6);
+      const geom = '{"type":"Polygon","coordinates":[[[' + o + ',' + s + '],[' + e + ',' + s + '],[' + e + ',' + n + '],[' + o + ',' + n + '],[' + o + ',' + s + ']]]}';
+      const court = (v) => String(v || '').replace(/^0+/, '');
+      const miennes = new Set(parcs.map((p) => p.ref.replace(/\s+/g, '').replace(/^0+/, '')));
+      fetch('https://apicarto.ign.fr/api/cadastre/parcelle?_limit=500&geom=' + encodeURIComponent(geom))
+        .then((r) => (r.ok ? r.json() : null)).catch(() => null).then((fc) => {
+          if (voisinesLues !== moi || !fc || !fc.features) return;
+          moi.liste = fc.features.filter((f) => f && f.geometry && f.properties)
+            .filter((f) => !miennes.has((court(f.properties.section) + f.properties.numero).replace(/\s+/g, '')))
+            .map((f) => ({ ref: court(f.properties.section) + ' ' + court(f.properties.numero), geom: f.geometry }));
+          if (moi.liste.length) refresh();
+        });
+    }
+    // Secteurs appliqués au terrain : zones du PPRN, et parties du terrain en zone agricole ou naturelle du PLU quand la parcelle
+    // est rattachée à une zone constructible. « retire » : choix de l'utilisateur, sinon l'effet de la règle.
+    function secteursTerrain(parcs) {
+      const st = etat(), liste = secteursLus.secteurs.slice(), plu = new Map();
+      parcs.forEach((p) => {
+        if (!p.lue || p.lue.etat !== 'ok' || natureDe(p.typezone) !== 'constructible') return;
+        (p.lue.zones || []).forEach((z) => {
+          const nat = natureDe(z.typezone);
+          if (nat !== 'agricole' && nat !== 'naturel') return;
+          const cle = 'plu-' + z.code;
+          if (!plu.has(cle)) plu.set(cle, { cle, source: 'PLU', nom: 'Zone ' + z.code, regle: 'Zone ' + (nat === 'agricole' ? 'agricole' : 'naturelle') + ' du PLU : constructibilité très restreinte', effet: 'retire', couleur: nat === 'agricole' ? '#a98b2c' : '#4d7c0f', geom: { type: 'MultiPolygon', coordinates: [] }, vus: new Set() });
+          const x = plu.get(cle), k = clefGeom(z.geom);
+          if (x.vus.has(k)) return;
+          x.vus.add(k);
+          (z.geom.type === 'MultiPolygon' ? z.geom.coordinates : [z.geom.coordinates]).forEach((rs) => x.geom.coordinates.push(rs));
+        });
+      });
+      plu.forEach((x) => liste.push(x));
+      return liste.map((x) => Object.assign({}, x, { retire: st.secteurs[x.cle] !== undefined ? !!st.secteurs[x.cle] : x.effet === 'retire' }));
+    }
+    let secteursCourants = [];
+
     // Zone retenue pour une parcelle. La principale garde la zone de l'étude.
     function habiller(parcs) {
       const zp = (window.__fidiGpu || {}).zone || {};
@@ -785,6 +950,7 @@
       return { def, val, nat, saisies, url: data.reglement_url || '', etat: lu.etat, zone,
         calc: Object.assign({}, val, {
           voirie: st.valeurs.voirie === true ? true : (st.valeurs.voirie === false ? false : undefined),
+          implanter: st.valeurs.implanter !== false,
           empriseNonReglementee: def.empriseNonReglementee && saisies.emprisePct === undefined,
           constructible: !(nat === 'agricole' || nat === 'naturel'),
         }) };
@@ -797,6 +963,8 @@
       return compute(Object.assign({}, P.calc, {
         geoms: geomsG, noms: groupe.filter((p) => p.geom).map((p) => p.ref),
         couleurs: groupe.filter((p) => p.geom).map((p) => p.couleur),
+        contenances: groupe.filter((p) => p.geom).map((p) => p.contenance),
+        secteurs: secteursCourants, voisines: st.visible ? voisinesLues.liste : null,
         contenance: tout ? groupe.reduce((s, p) => s + p.contenance, 0) : 0,
         voieCotes: [], voieCles: st.voieCles,
       }));
@@ -829,6 +997,12 @@
         + '<td style="font-size:.72rem;">' + src + '</td></tr>';
     }
 
+    const carre = (c, op) => '<span style="display:inline-block;width:12px;height:10px;background:' + c + ';opacity:' + (op || 1) + ';vertical-align:middle;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></span>';
+    function legendeSecteurs(res) {
+      const l = (res.secteurs || []).map((x) => '<span>' + carre(x.couleur, x.retire ? 0.6 : 0.3) + ' ' + esc(x.nom) + (x.retire ? ' (retirée)' : ' (gardée)') + '</span>');
+      if (res.voisines && res.voisines.length) l.push('<span>' + carre('#e3e7ee') + ' parcelles voisines</span>');
+      return l.length ? '<div class="d-flex flex-wrap gap-3 mt-1" style="font-size:.72rem;color:#556;">' + l.join('') + '</div>' : '';
+    }
     const LEGENDE = '<div class="d-flex flex-wrap gap-3 mt-1" style="font-size:.72rem;color:#556;">' +
       '<span><span style="display:inline-block;width:14px;height:3px;background:#d6336c;vertical-align:middle;"></span> limite séparative</span>' +
       '<span><span style="display:inline-block;width:14px;height:4px;background:#fd7e14;vertical-align:middle;"></span> côté sur voie</span>' +
@@ -849,15 +1023,24 @@
     function lignesResultat(res) {
       return [
         ['Surface du terrain', m2(res.surface)],
+      ].concat(res.retire_m2 > 0.5 ? [
+        ['Secteurs retirés (construction non autorisée)', '<span style="color:#b42318;">− ' + m2(res.retire_m2) + '</span>'],
+        ['<b>Terrain restant à la construction</b>', '<b>' + m2(res.restant_m2) + '</b>'],
+      ] : []).concat([
         ['Zone restant après reculs', m2(res.constructible_m2)],
-        ['Emprise au sol maximale', res.emprise_max_m2 != null ? m2(res.emprise_max_m2) : '—'],
+        ['Emprise au sol maximale' + (res.retire_m2 > 0.5 ? ' <span class="text-muted">(sur le terrain restant)</span>' : ''), res.emprise_max_m2 != null ? m2(res.emprise_max_m2) : '—'],
         ['Emprise retenue', res.emprise_m2 != null ? m2(res.emprise_m2) + (res.limite_par === 'reculs' ? ' <span class="text-muted">(limitée par les reculs)</span>' : res.limite_par === 'espaces' ? ' <span class="text-muted">(limitée par les espaces verts, la voirie et le stationnement)</span>' : '') : '—'],
+      ]).concat(res.implantation === false ? [
+        ['Espaces verts / pleine terre exigés', res.pleineTerre_m2 != null ? m2(res.pleineTerre_m2) : '<span class="text-muted">non renseignés</span>'],
+        ['<b>Surface de plancher réalisable</b>', res.sdp != null ? '<b style="color:#1a4b8e;">' + m2(res.sdp_min) + ' à ' + m2(res.sdp_max) + '</b>' : '—'],
+        ['Implantation des constructions', '<span class="text-muted">non appliquée : ni bâtiment, ni voirie interne, ni stationnement placés</span>'],
+      ] : [
         ['Voirie interne', res.voirie ? String(res.voirie.largeur).replace('.', ',') + ' m × ' + Math.round(res.voirie.longueur) + ' m, soit ' + m2(res.voirie.surface) : '<span class="text-muted">non prévue</span>'],
         ['Espaces verts / pleine terre exigés', res.pleineTerre_m2 != null ? m2(res.pleineTerre_m2) + ' <span class="text-muted">— terrain libre restant : ' + m2(res.libre_m2) + '</span>' : '<span class="text-muted">non renseignés</span>'],
         ['Stationnement à prévoir', res.emprise_m2 != null ? res.places + ' place' + (res.places > 1 ? 's' : '') + ' <span class="text-muted">(' + m2(res.parking_m2) + ') pour ' + res.logements + ' logement' + (res.logements > 1 ? 's' : '') + '</span>' : '—'],
         ['<b>Surface de plancher réalisable</b>', res.sdp != null ? '<b style="color:#1a4b8e;">' + m2(res.sdp_min) + ' à ' + m2(res.sdp_max) + '</b>' : '—'],
         ['<b>Bâtiments implantables</b>', res.emprise_m2 != null ? '<b style="color:#1a4b8e;">' + res.nb + '</b> <span class="text-muted">de ' + res.batiLong + ' × ' + res.batiLarg + ' m</span>' + (res.retiresEspaces ? ' <span style="color:#b45309;">(' + res.retiresEspaces + ' retiré' + (res.retiresEspaces > 1 ? 's' : '') + ' pour respecter les espaces verts)</span>' : '') : '—'],
-      ].map((l) => '<tr><td style="color:#556;">' + l[0] + '</td><td class="text-end">' + l[1] + '</td></tr>').join('');
+      ]).map((l) => '<tr><td style="color:#556;">' + l[0] + '</td><td class="text-end">' + l[1] + '</td></tr>').join('');
     }
     function colonneSchema(res, P) {
       if (!res.polys) return '<div class="text-muted small">Contour indisponible : pas de schéma.</div>';
@@ -869,7 +1052,7 @@
       const cheval = plusieurs && res.aCheval && res.aCheval.length
         ? '<div class="mt-1" style="font-size:.74rem;color:#7a4b00;">Bâtiment' + (res.aCheval.length > 1 ? 's' : '') + ' ' + res.aCheval.join(', ') + ' à cheval sur une limite de parcelle : cette implantation suppose de traiter les parcelles comme un seul terrain.</div>'
         : '';
-      return svg(res) + LEGENDE + entre + cheval + aide;
+      return svg(res) + LEGENDE + legendeSecteurs(res) + entre + cheval + aide;
     }
     // Plan parcelle par parcelle d'un terrain d'un seul tenant : limites, reculs et bâtiments de chacune.
     function blocPlan(lot, resultats, parcs) {
@@ -959,6 +1142,43 @@
       if (parcs.some((p) => p.ref === SANS_CONTOUR)) a += alerte('Une surface a été saisie sans référence cadastrale : comptée dans le total, sans schéma ni effet des reculs.');
       return a;
     }
+    // Tableau des secteurs contraints du terrain : règle, surface, et case pour le retirer ou non du potentiel.
+    function blocSecteurs(res) {
+      const l = res.secteurs || [];
+      if (!l.length) return '';
+      const pc = (v) => res.surface > 0 ? ' <span class="text-muted">(' + Math.max(1, Math.round(100 * v / res.surface)) + ' %)</span>' : '';
+      return '<div class="fw-semibold small mb-1">Secteurs contraints sur le terrain</div>' +
+        '<table class="table table-sm mb-2" style="font-size:.74rem;"><thead><tr><th>Secteur</th><th class="text-end">Surface</th><th class="text-center">Retirer du potentiel</th></tr></thead><tbody>' +
+        l.map((x) => '<tr><td>' + pastille(x.couleur) + '<b>' + esc(x.nom) + '</b> <span class="text-muted">· ' + esc(x.source) + '</span><div class="text-muted" style="font-size:.7rem;">' + esc(x.regle) + '</div></td>' +
+          '<td class="text-end" style="white-space:nowrap;">environ ' + m2(x.m2) + pc(x.m2) + '</td>' +
+          '<td class="text-center"><input type="checkbox" class="form-check-input impl-secteur" data-secteur="' + esc(x.cle) + '"' + (x.retire ? ' checked' : '') + ' aria-label="Retirer ' + esc(x.nom) + ' du potentiel constructible"><span class="impl-secteur-etat" style="display:none;">' + (x.retire ? 'oui' : 'non') + '</span></td></tr>').join('') +
+        '</tbody></table>' +
+        '<div class="text-muted mb-2" style="font-size:.7rem;">Un secteur coché est ôté du terrain : l\'emprise et la surface de plancher sont calculées sur ce qui reste. Un secteur non coché reste constructible aux conditions indiquées ; cochez-le pour mesurer le potentiel sans lui.</div>';
+    }
+    // État de la lecture des zones de risque : ce qui a été pris en compte, et ce qui ne l'a pas été.
+    function alertesSecteurs() {
+      const alerte = (t, cl) => '<div class="alert ' + (cl || 'alert-warning') + ' py-1 px-2 small mb-2">' + t + '</div>';
+      const d = window.__fidiData || {}, e = secteursLus.etat;
+      let a = '';
+      if (e === 'attente') a += alerte('<span class="spinner-border spinner-border-sm me-1"></span>Lecture des zones du PPRN sur le terrain…', 'alert-light border');
+      else if (e === 'echec') a += alerte('Les contours du PPRN n\'ont pas pu être lus (service de la préfecture de Martinique indisponible) : <b>le potentiel ci-dessous ne tient pas compte des zones de risque</b>. Fermez puis rouvrez ce module pour réessayer.');
+      else if (e === 'partiel') a += alerte('Lecture incomplète du PPRN — non lu : ' + esc(secteursLus.manquants.join(', ')) + '. Les autres zones sont prises en compte.');
+      else if (e === 'ok') a += '<div class="text-muted mb-2" style="font-size:.72rem;">' + (secteursLus.secteurs.length ? 'Zones du PPRN relevées sur tout le terrain' : 'PPRN : aucune zone à prescriptions ni à interdiction ne touche le terrain') + ' — source : PPRN de Martinique, service cartographique de la préfecture, lu le ' + new Date().toLocaleDateString('fr-FR') + '. Seul le document approuvé fait foi.</div>';
+      else if (e === 'hors') {
+        const ppr = ((window.__fidiAleas || {}).chips || []).some((c) => /PPR/.test(c));
+        a += alerte((ppr ? '<b>Un plan de prévention des risques couvre la commune.</b> ' : '') + 'Hors Martinique, le zonage détaillé des PPR (zones inconstructibles) n\'est pas publié sous une forme exploitable : le terrain restant ne tient compte que du PLU. Vérifiez le règlement du PPR avant de retenir ce potentiel.', ppr ? 'alert-warning' : 'alert-light border');
+      }
+      ((d.zonages && d.zonages.zonages) || []).forEach((z) => {
+        if (z.etat === 'present' && z.niveau === 'bloquant') a += alerte('Relevé des zonages : <b>' + esc(z.titre || '') + '</b> présent' + (z.surface_m2 ? ' sur environ ' + m2(z.surface_m2) : '') + '. Cette surface n\'est pas retirée du schéma : à déduire du terrain restant.');
+      });
+      return a;
+    }
+    function choixImplantation(st) {
+      const oui = st.valeurs.implanter !== false;
+      const b = (v, t) => '<button type="button" class="btn btn-sm ' + (v === oui ? 'btn-primary' : 'btn-outline-primary') + ' py-0" data-impl-implanter="' + (v ? '1' : '0') + '" aria-pressed="' + (v === oui) + '">' + t + '</button>';
+      return '<div class="d-flex flex-wrap gap-1 mb-2 no-print align-items-center" style="font-size:.76rem;"><span class="me-1 fw-semibold">Implantation des constructions :</span>' + b(true, 'Appliquée') + b(false, 'Non appliquée') +
+        '<span class="text-muted ms-1">' + (oui ? 'bâtiments, voirie interne et stationnement placés sur le terrain restant' : 'surfaces seulement : terrain restant, emprise et plancher') + '</span></div>';
+    }
     function ligneRecap(cle, nom, zone, r, st, fort, couleur) {
       const actif = st.vue === cle || (!st.vue && cle === 'ensemble');
       const plancher = r.sdp != null ? m2(r.sdp_min) + ' à ' + m2(r.sdp_max) + (r.incomplet ? ' <span class="text-muted">(partiel)</span>' : '') : '—';
@@ -982,6 +1202,9 @@
       parcs.forEach((p, i) => { p.couleur = PALETTE[i % PALETTE.length]; });
       preparerZones(parcs);
       habiller(parcs);
+      preparerSecteurs(parcs);
+      if (st.visible) preparerVoisines(parcs);
+      secteursCourants = secteursTerrain(parcs);
       migrerVoies(parcs);
 
       const multi = parcs.length > 1;
@@ -1022,11 +1245,11 @@
 
       const AVERTISSEMENT = '<div class="text-muted mt-2" style="font-size:.68rem;"><i class="bi bi-exclamation-triangle me-1" style="color:#fd7e14;"></i>Schéma et surfaces <b>indicatifs</b>, calculés sur le contour cadastral. Ils ne remplacent ni le règlement complet (pente, servitudes, stationnement, risques), ni un plan de masse, ni l\'avis d\'un architecte ou d\'un géomètre. La surface de plancher remplace la SHON depuis 2012.</div>';
       const PA = (g) => parametresZone(g[0].zone, g[0].typezone);
-      const unBloc = (res, P, droite) => '<div class="row g-3"><div class="col-12 col-lg-7">' + colonneSchema(res, P) + '</div><div class="col-12 col-lg-5"><table class="table table-sm mb-2" style="font-size:.78rem;"><tbody>' + lignesResultat(res) + '</tbody></table>' + (droite || '') + '</div></div>';
+      const unBloc = (res, P, droite) => '<div class="row g-3"><div class="col-12 col-lg-7">' + colonneSchema(res, P) + '</div><div class="col-12 col-lg-5"><table class="table table-sm mb-2" style="font-size:.78rem;"><tbody>' + lignesResultat(res) + '</tbody></table>' + blocSecteurs(res) + (droite || '') + '</div></div>';
 
       // Un seul terrain d'un seul tenant : même présentation qu'avec une seule parcelle.
       if (!multi) {
-        body.innerHTML = alertes(parcs) + unBloc(total, PA(groupes[0]), tableParametres(zonesDistinctes(parcs), false)) + AVERTISSEMENT;
+        body.innerHTML = alertes(parcs) + alertesSecteurs() + choixImplantation(st) + unBloc(total, PA(groupes[0]), tableParametres(zonesDistinctes(parcs), false)) + AVERTISSEMENT;
         return;
       }
 
@@ -1071,7 +1294,7 @@
         visibles = [p];
         schemas = titre('Parcelle ' + p.ref + ' seule') + unBloc(resParcelles[i], PA([p]), tableParametres(zonesDistinctes([p]), false));
       }
-      body.innerHTML = alertes(visibles) + selecteur + recap + schemas + AVERTISSEMENT;
+      body.innerHTML = alertes(visibles) + alertesSecteurs() + choixImplantation(st) + selecteur + recap + schemas + AVERTISSEMENT;
     }
 
     // Contenu du module pour une vue donnée, prêt à imprimer. La vue affichée à l'écran est rétablie.
@@ -1085,7 +1308,9 @@
       if (avant === undefined) delete st.vue; else st.vue = avant;
       st.visible = visible;
       refresh();
+      c.querySelectorAll('input[type="checkbox"]').forEach((f) => { const b = document.createElement('b'); b.textContent = f.checked ? 'oui' : 'non'; f.replaceWith(b); });
       c.querySelectorAll('input').forEach((f) => { const b = document.createElement('b'); b.textContent = f.value; f.replaceWith(b); });
+      c.querySelectorAll('.spinner-border,.impl-secteur-etat').forEach((x) => x.remove());
       c.querySelectorAll('button,script,.no-print,.bi').forEach((x) => x.remove());
       c.querySelectorAll('[data-impl-vue]').forEach((x) => { x.removeAttribute('data-impl-vue'); x.removeAttribute('style'); });
       c.querySelectorAll('[id]').forEach((x) => x.removeAttribute('id'));
@@ -1100,6 +1325,11 @@
     }
     document.addEventListener('change', (e) => {
       const t = e.target;
+      if (t && t.classList && t.classList.contains('impl-secteur')) {
+        const s1 = etat(); if (!s1) return;
+        s1.secteurs[t.getAttribute('data-secteur')] = !!t.checked;
+        marqueModifie(); refresh(); return;
+      }
       if (t && t.classList && t.classList.contains('impl-case')) {
         const s0 = etat(); if (!s0) return;
         s0.valeurs[t.getAttribute('data-case')] = !!t.checked;
@@ -1120,7 +1350,9 @@
     document.addEventListener('click', (e) => {
       const t = e.target; if (!t || !t.getAttribute) return;
       const st = etat(); if (!st) return;
-      if (t.id === 'implReset') { st.valeurs = {}; st.valeursZones = {}; marqueModifie(); refresh(); return; }
+      if (t.id === 'implReset') { st.valeurs = {}; st.valeursZones = {}; st.secteurs = {}; marqueModifie(); refresh(); return; }
+      const imp = t.getAttribute('data-impl-implanter');
+      if (imp != null) { if (imp === '1') delete st.valeurs.implanter; else st.valeurs.implanter = false; marqueModifie(); refresh(); return; }
       const cle = t.getAttribute('data-cle');
       if (cle != null) {
         const i = st.voieCles.indexOf(cle);

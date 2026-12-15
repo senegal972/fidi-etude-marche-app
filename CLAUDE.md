@@ -182,6 +182,29 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   affiché « indicatif (règles de la zone) ». État par étude : `__fidiData.implantation.valeurs` (dont `voirie`).
 - Le stationnement n'est pas dessiné (surface seulement). Tests : `tests/implantation.test.mjs`.
 
+- **Secteurs contraints et terrain restant** (1.67.0) : `compute` reçoit `p.secteurs = [{ cle, source, nom, regle, effet, couleur, retire, geom }]` (GeoJSON en
+  degrés), reportés sur la grille par `remplir()` (balayage ligne par ligne). `retire:true` ôte les cellules du terrain constructible
+  (`res.retire_m2`, `res.restant_m2`) ; **l'emprise maximale est calculée sur le terrain restant**, les espaces verts sur tout le terrain.
+  `res.secteurs[{ …, m2, runs }]` sert au dessin et au tableau. Sources (écran) : `secteursTerrain(parcs)` = zones du PPRN
+  (`FidiSecteurs.pprn`, voir ci-dessous) + parties en zone A / N du PLU d'une parcelle rattachée à une zone U / AU (`lireZone` garde
+  `zones[].geom` ; il est maintenant appelé même pour une seule parcelle). Choix de l'utilisateur : `implantation.secteurs[cle]` (case
+  `.impl-secteur`), sinon `effet === 'retire'`. `alertesSecteurs()` dit ce qui a été pris en compte : `attente`, `ok`, `partiel`, `echec`
+  (« ne tient pas compte des zones de risque »), `hors` (hors Martinique), `sans` (pas de contour). Forêt publique et 50 pas : signalés
+  seulement (`_zonages.mjs` ne rend pas de contour).
+- **Implantation appliquée ou non** : `valeurs.implanter === false` → `p.implanter:false` → `res.implantation:false`, ni bâtiment, ni voirie,
+  ni stationnement ; boutons `data-impl-implanter`. **Références cadastrales** : `p.noms` + `p.contenances` toujours écrits sur le schéma ;
+  `p.voisines` (`preparerVoisines`, `apicarto.ign.fr/api/cadastre/parcelle` sur l'emprise élargie de 30 %, module affiché seulement) tracées
+  en gris avec leur numéro. À l'impression (`htmlVue`), une case devient « oui » / « non ».
+
+### Secteurs du PPRN — `secteurs.js` (`FidiSecteurs`)
+- Contours du zonage réglementaire du PPRN de Martinique par le **WFS** de `mapserv.pprn972.fr` (couche `zone_reglementaire`, appel direct,
+  CORS ouvert). Le service ne rend **aucun attribut** et seulement de l'UTM 20 : une requête par code (`urlPprn`, filtre `ZonageRegl` +
+  emprise), réponse GML lue par `lireGml` (**`null` = service en défaut, `[]` = aucun contour — ne jamais confondre**), ramenée en degrés par
+  `utmVersGeo`. `CODES_PPRN` : libellés officiels du service ; `3` (rouge) et `4` (violet) = `retire`, `2 / 55 / 88 / 77 / 99` (orange) =
+  `conditions`, `1` (jaune) et `22` (gris) = `prescriptions`. `pprn(geoms)` → `{ etat, secteurs, manquants }`, une nouvelle tentative par
+  code, résultat gardé en mémoire s'il est complet. Hors Martinique : `etat:'hors'` (aucun zonage de PPR publié à l'échelle nationale).
+  Tests : `tests/secteurs.test.mjs`.
+
 ### Zonages réglementaires outre-mer — `_zonages_sources.mjs`, `_zonages.mjs`, `zonages.mjs`, `zonages.js` / `zonages.css`
 - Territoires : 971, 972, 973, 978 (`territoireDe(insee)`) ; ailleurs le bloc n'apparaît pas. Quatre zonages : forêt publique (ONF, **bloquant**),
   50 pas géométriques, archéologie (ZPPA), zone agricole (**sous conditions**).
@@ -211,8 +234,10 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   cela le zonage est décalé de plusieurs mètres par rapport au cadastre. Dalle illisible en direct : second essai par `/api/img-proxy`.
 - Une seule carte à la fois (`demonter()` appelé par `renderAleasPpr` avant de réécrire le bloc). Contours du terrain `interactive:false`
   (`parcelles()`, rappelé par `refreshExtraParcellesUI`). Légendes : `GetLegendGraphic` des calques actifs. Le récapitulatif imprimé passe par
-  `htmlImpression(bloc, image)` (image fixe à la place de la carte) ; le rapport A4 garde `__fidiAleas.mapImg`. Hors Martinique : pas de carte
-  (le service Géorisques du BRGM n'a pas pu être vérifié depuis l'environnement de développement). Tests : `tests/carte-aleas.test.mjs`.
+  `htmlImpression(bloc, image)` (image fixe à la place de la carte) ; le rapport A4 garde `__fidiAleas.mapImg`. **Hors Martinique** (1.67.0) :
+  `renderAleasGeorisques` monte la même carte avec `source:'georisques'` → `couchesGeorisques(insee)` (`COUCHES_GR`, WMS national
+  `www.georisques.gouv.fr/services`, projection web, `L.tileLayer.wms` en direct ; cartes d'inondation selon le territoire, `territoireGr`).
+  Ce service ne contient pas le zonage détaillé des PPR : seul leur périmètre (`SUPGPU`) est tracé, et l'aide sous la carte le dit. Tests : `tests/carte-aleas.test.mjs`.
 
 ### Valoriser le bien — `valorisation.js` / `valorisation.css` (`FidiValorisation`)
 - Bouton `#btnValoriser` de la carte « Estimation vénale » → `ouvrir()` : fenêtre `#valoModal` (composition, surfaces par pièce, annexes, atouts).

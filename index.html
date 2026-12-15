@@ -2383,12 +2383,22 @@ async function renderAleasGeorisques(lat, lon){
   wrap.classList.remove('d-none');
   wrap.innerHTML =
     '<div class="fw-bold mb-2" style="color:var(--fidi-blue);"><i class="bi bi-exclamation-octagon me-1"></i>Localisation et détails des aléas au point indiqué</div>'+
+    '<div class="row g-3 align-items-start">'+
+      '<div class="col-lg-7 al-carte-zone">'+
+        '<div id="aleasCarte" class="al-carte" role="application" aria-label="Carte des aléas et des périmètres de PPR"></div>'+
+        '<p class="al-carte-aide">Bouton des calques en haut à droite : fonds de carte, cadastre, zonage PLU et cartes d\'aléas de Géorisques. Le zonage détaillé du PPR (zones rouges, bleues) n\'y figure pas : seul son périmètre est tracé. Contour rose : parcelle étudiée ; violet : parcelles ajoutées.</p>'+
+        '<div id="aleasLegende" class="al-legende"></div>'+
+      '</div>'+
+      '<div class="col-lg-5">'+
     '<div class="table-responsive"><table class="table table-sm align-middle mb-1" style="font-size:.85rem;">'+
       '<thead style="background:#efe9d9;color:#4a4238;font-size:.7rem;text-transform:uppercase;"><tr><th>Aléa</th><th class="text-center">Au point</th><th>Précision</th></tr></thead>'+
       '<tbody>'+rows+'</tbody></table></div>'+
     (chips.length?'<div class="mb-1">'+chips.map(function(c){return '<span class="badge bg-secondary me-1">'+c+'</span>';}).join('')+'</div>':'')+
+      '</div>'+
+    '</div>'+
     '<div class="small text-muted">Aléas recensés <b>au point indiqué</b> (non à la parcelle entière). Un PPR approuvé par arrêté préfectoral est une servitude d\'utilité publique opposable ; seul le document original approuvé fait foi. Source : Géorisques (BRGM). '+
       '<a href="'+lienGr+'" target="_blank" rel="noopener">Rapport officiel Géorisques ↗</a></div>';
+  try { if(window.FidiCarteAleas) FidiCarteAleas.monter(document.getElementById('aleasCarte'), { lat:lat, lon:lon, legende:document.getElementById('aleasLegende'), source:'georisques', insee:(d.localisation||{}).citycode||'' }); } catch(e){}
 }
 
 // ── Enrichissement local (Géorisques + ONF + IDG régionale) ─────────
@@ -6673,6 +6683,7 @@ function copyShareUrl(){
 <script src="/etude-versions.js" defer></script>
 <script src="/zonages.js" defer></script>
 <script src="/carte-aleas.js" defer></script>
+<script src="/secteurs.js" defer></script>
 <script src="/valorisation.js" defer></script>
 <script src="/mes-documents.js" defer></script>
 <script src="/assistance.js" defer></script>

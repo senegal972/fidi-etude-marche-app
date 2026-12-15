@@ -21,6 +21,32 @@
     { cle: 'alea_volcan', nom: 'Aléa volcanique' }
   ];
 
+  // Hors Martinique : service national Géorisques (cartes en projection web, appelées en direct). Seules les couches qui se dessinent
+  // à l'échelle d'une parcelle sont proposées. {T} = territoire des cartes d'inondation (FXX, GLP, GUY, MTQ, MYT, REU).
+  var GEORISQUES = 'https://www.georisques.gouv.fr/services';
+  var COUCHES_GR = [
+    { cle: 'SUPGPU', nom: 'Périmètres des PPR (servitudes)', actif: true },
+    { cle: 'ALEA_SYNT_01_02MOY_{T}', nom: 'Inondation : débordement de cours d\'eau, aléa moyen', territoires: ['FXX', 'GLP', 'MYT', 'REU'] },
+    { cle: 'ALEA_SYNT_03_02MOY_{T}', nom: 'Inondation : submersion marine, aléa moyen', territoires: ['FXX', 'GLP', 'GUY', 'MTQ', 'MYT'] },
+    { cle: 'ALEARG', nom: 'Retrait-gonflement des argiles' },
+    { cle: 'CAVITE_LOCALISEE', nom: 'Cavités souterraines' },
+    { cle: 'MVT_LOCALISE', nom: 'Mouvements de terrain recensés' },
+    { cle: 'SSP_CLASSIFICATION_SIS', nom: 'Secteurs d\'information sur les sols' },
+    { cle: 'INSTALLATIONS_CLASSEES_SIMPLIFIE', nom: 'Installations classées' },
+    { cle: 'CANALISATIONS', nom: 'Canalisations de matières dangereuses' },
+    { cle: 'ZONAGE_OLD', nom: 'Débroussaillement (zonage informatif)' }
+  ];
+  function territoireGr(insee) {
+    var c = String(insee || '').slice(0, 3);
+    return { '971': 'GLP', '972': 'MTQ', '973': 'GUY', '974': 'REU', '976': 'MYT' }[c] || 'FXX';
+  }
+  // Couches Géorisques proposées pour une commune (les cartes d'inondation n'existent pas pour tous les territoires).
+  function couchesGeorisques(insee) {
+    var t = territoireGr(insee);
+    return COUCHES_GR.filter(function (c) { return !c.territoires || c.territoires.indexOf(t) >= 0; })
+      .map(function (c) { return { cle: c.cle.replace('{T}', t), nom: c.nom, actif: !!c.actif }; });
+  }
+
   // ─── Calcul (pur, testé) ────────────────────────────────────────────────────────────────────────────────────────────────
   var A = 6378137, F = 1 / 298.257223563, E2 = F * (2 - F), EP2 = E2 / (1 - E2), K0 = 0.9996;
   function geoVersUtm(lon, lat, zone) {
@@ -53,12 +79,12 @@
     return SERVICE + '&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=' + encodeURIComponent(couche) + '&STYLES=&CRS=EPSG:32620&BBOX=' + c.bbox.join(',') +
       '&WIDTH=' + c.largeur + '&HEIGHT=' + c.hauteur + '&FORMAT=image/png&TRANSPARENT=true';
   }
-  function urlLegende(couche) {
-    return SERVICE + '&SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=' + encodeURIComponent(couche) + '&FORMAT=image/png&SLD_VERSION=1.1.0';
+  function urlLegende(couche, national) {
+    return (national ? GEORISQUES + '?' : SERVICE + '&') + 'SERVICE=WMS&VERSION=1.3.0&REQUEST=GetLegendGraphic&LAYER=' + encodeURIComponent(couche) + '&FORMAT=image/png&SLD_VERSION=1.1.0';
   }
   function enMartinique(lat, lon) { return lat >= 14.3 && lat <= 14.95 && lon >= -61.3 && lon <= -60.75; }
 
-  var api = { COUCHES: COUCHES, geoVersUtm: geoVersUtm, calage: calage, urlImage: urlImage, urlLegende: urlLegende, enMartinique: enMartinique };
+  var api = { COUCHES: COUCHES, COUCHES_GR: COUCHES_GR, couchesGeorisques: couchesGeorisques, territoireGr: territoireGr, geoVersUtm: geoVersUtm, calage: calage, urlImage: urlImage, urlLegende: urlLegende, enMartinique: enMartinique };
   window.FidiCarteAleas = api;
   if (!document) return;
 
@@ -112,9 +138,9 @@
   }
   function legende(boite) {
     if (!boite) return;
-    var cles = COUCHES.filter(function (c) { return etat.actifs[c.cle]; });
+    var cles = (etat.couches || []).filter(function (c) { return etat.actifs[c.cle]; });
     boite.innerHTML = cles.length ? cles.map(function (c) {
-      return '<figure><figcaption>' + esc(c.nom) + '</figcaption><img src="' + esc(urlLegende(c.cle)) + '" alt="Légende : ' + esc(c.nom) + '" loading="lazy"></figure>';
+      return '<figure><figcaption>' + esc(c.nom) + '</figcaption><img src="' + esc(urlLegende(c.cle, etat.national)) + '" alt="Légende : ' + esc(c.nom) + '" loading="lazy"></figure>';
     }).join('') : '';
     Array.prototype.forEach.call(boite.querySelectorAll('img'), function (i) { i.onerror = function () { var f = i.parentNode; if (f && f.parentNode) f.parentNode.removeChild(f); }; });
   }
@@ -143,6 +169,12 @@
     if (!L || !conteneur || !o || o.lat == null || o.lon == null) return null;
     var carte = L.map(conteneur, { scrollWheelZoom: false, zoomAnimation: false, fadeAnimation: false }).setView([o.lat, o.lon], 17);
     etat.carte = carte; etat.actifs = {};
+    etat.national = o.source === 'georisques';
+    etat.couches = etat.national ? couchesGeorisques(o.insee) : COUCHES;
+    function calqueDe(cle) {
+      if (!etat.national) return calque(cle);
+      return L.tileLayer.wms(GEORISQUES, { layers: cle, format: 'image/png', transparent: true, version: '1.3.0', opacity: 0.62, maxZoom: 20, attribution: 'Géorisques' });
+    }
     var osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', { attribution: '© OpenStreetMap', maxZoom: 19 });
     var ign = L.tileLayer(wmts('GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2'), { attribution: '© IGN Géoplateforme', maxZoom: 19 });
     var photo = L.tileLayer(wmts('ORTHOIMAGERY.ORTHOPHOTOS', 'image/jpeg'), { attribution: '© IGN Géoplateforme', maxZoom: 20 });
@@ -150,7 +182,7 @@
     var cadastre = L.tileLayer(wmts('CADASTRALPARCELS.PARCELLAIRE_EXPRESS'), { maxZoom: 20, opacity: 0.9 });
     var plu = L.layerGroup(), tour = { n: 0 }, pluActif = false;
     var calques = {}, parCalque = [];
-    COUCHES.forEach(function (c) { var k = calque(c.cle); calques[c.nom] = k; parCalque.push({ calque: k, cle: c.cle }); if (c.actif) { k.addTo(carte); etat.actifs[c.cle] = true; } });
+    etat.couches.forEach(function (c) { var k = calqueDe(c.cle); calques[c.nom] = k; parCalque.push({ calque: k, cle: c.cle }); if (c.actif) { k.addTo(carte); etat.actifs[c.cle] = true; } });
     calques['Cadastre'] = cadastre; calques['Zonage PLU (urbanisme)'] = plu;
     L.control.layers({ 'Plan OSM': osm, 'Plan IGN': ign, 'Photo aérienne': photo }, calques, { collapsed: true }).addTo(carte);
     function cleDe(k) { for (var i = 0; i < parCalque.length; i++) if (parCalque[i].calque === k) return parCalque[i].cle; return ''; }
