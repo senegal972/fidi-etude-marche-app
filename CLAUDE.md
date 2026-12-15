@@ -199,9 +199,20 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `fidi-zonages`. XML d'exception, 401 ou délai = `{ ok:false, raison }`.
 - **Écran** : `FidiZonages.charger(lat, lon, geometrie)` appelé quand la parcelle est connue (ou sans contour) ; bloc `#zonagesInfo`
   (`data-flag="zonages"`, module de profil `zonages`), relevé posé dans `__fidiData.zonages` ; `htmlRapport(r)` pour le rapport A4 (case
-  d'impression `zonages`). Non fait : les parcelles supplémentaires d'un terrain ne sont pas contrôlées (parcelle principale seulement) ; le
+  d'impression `zonages`). **Terrain de plusieurs parcelles** : `terrainComplet(principale, __extraParcFeatures)` réunit les contours en un seul envoi ; `refreshExtraParcellesUI` relance le contrôle, le relevé gardé porte `parcelles` et `sans_contour` (`portee(r)`). Non fait : le
   relevé n'est pas enregistré dans Notion (il est refait à la réouverture) ; atlas des patrimoines et recueils des actes non dépouillés.
   Tests : `tests/zonages.test.mjs`.
+
+### Carte interactive des aléas (PPRN Martinique) — `carte-aleas.js` / `carte-aleas.css` (`FidiCarteAleas`)
+- `renderAleasMq` (index.html) pose `#aleasCarte` et `#aleasLegende` dans `#aleasPprWrap` puis appelle `monter(conteneur, { lat, lon, legende })` :
+  mêmes fonds et calques que la carte de l'étude (Plan OSM / Plan IGN / Photo aérienne, Cadastre, Zonage PLU) + les couches `COUCHES` du service
+  officiel `mapserv.pprn972.fr` (zonage réglementaire affiché d'office, onze aléas). **Ce service ne rend ses images qu'en UTM 20** (`EPSG:32620`,
+  3857 refusé) : `calque()` est un `L.GridLayer` qui demande une image par dalle et la recale par `calage(coins, taille)` (pur, testé) — sans
+  cela le zonage est décalé de plusieurs mètres par rapport au cadastre. Dalle illisible en direct : second essai par `/api/img-proxy`.
+- Une seule carte à la fois (`demonter()` appelé par `renderAleasPpr` avant de réécrire le bloc). Contours du terrain `interactive:false`
+  (`parcelles()`, rappelé par `refreshExtraParcellesUI`). Légendes : `GetLegendGraphic` des calques actifs. Le récapitulatif imprimé passe par
+  `htmlImpression(bloc, image)` (image fixe à la place de la carte) ; le rapport A4 garde `__fidiAleas.mapImg`. Hors Martinique : pas de carte
+  (le service Géorisques du BRGM n'a pas pu être vérifié depuis l'environnement de développement). Tests : `tests/carte-aleas.test.mjs`.
 
 ### Valoriser le bien — `valorisation.js` / `valorisation.css` (`FidiValorisation`)
 - Bouton `#btnValoriser` de la carte « Estimation vénale » → `ouvrir()` : fenêtre `#valoModal` (composition, surfaces par pièce, annexes, atouts).

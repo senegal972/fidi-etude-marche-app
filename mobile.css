@@ -326,6 +326,8 @@
 
 /* Zonages réglementaires (zonages.js) : une carte par zonage au lieu d'un tableau */
 @media (max-width: 768px){
+  .al-carte{height:300px;}
+  .al-legende figure{width:100%;}
   .zn-bloc{padding:.7rem .75rem;}
   .zn-niveau{margin-left:0;}
   .zn-tableau thead{display:none;}

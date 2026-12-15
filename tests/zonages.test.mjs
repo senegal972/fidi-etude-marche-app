@@ -175,7 +175,7 @@ test("zonage trouvé alors qu'une autre source est coupée : présent, et la sou
 
 test("écran : un relevé fait au point n'est pas réutilisé quand le contour est connu ; le rapport dit l'état, la source et les réserves", () => {
   const js = lire("zonages.js");
-  assert.match(js, /!\(geometrie && d\.zonages\.au_point\)/);
+  assert.match(js, /!\(geometrie && \(d\.zonages\.au_point \|\| \(d\.zonages\.parcelles \|\| 1\) !== t\.parcelles\)\)/);
   const w = {}; new Function("window", "document", js)(w, undefined);
   const html = w.FidiZonages.htmlRapport({ couvert: true, territoire_nom: "Martinique", commune: "Bellefontaine", releve_le: "2026-12-11T10:00:00Z", niveau: "bloquant", surface_terrain_m2: 4900, reserves: ["Contrôle indicatif."],
     zonages: [{ cle: "foret", titre: "Forêt publique (ONF)", etat: "present", surface_m2: 2400, pct: 49, details: ["Forêt du Littoral"], regle: "Aucune emprise sans accord.", niveau: "bloquant", sources: [{ nom: "Géoplateforme IGN", etat: "lue" }] },

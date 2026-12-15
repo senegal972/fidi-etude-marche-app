@@ -30,12 +30,34 @@
     }).join('');
     return '<div class="rpt-block rpt-sec"><h3>Zonages réglementaires du terrain</h3>' +
       '<p style="font-size:8.5pt;margin:0 0 2mm;">' + esc(r.territoire_nom) + (r.commune ? ' · ' + esc(r.commune) : '') + ' — relevé du ' + esc(dateFr(r.releve_le)) +
-        ' · niveau : <strong>' + esc(NIVEAUX[r.niveau] || '') + '</strong>' + (r.au_point ? ' · contrôle fait au point de l\'adresse, faute de contour de parcelle' : ' · terrain d\'environ ' + nombre(r.surface_terrain_m2) + ' m²') + '</p>' +
+        ' · niveau : <strong>' + esc(NIVEAUX[r.niveau] || '') + '</strong>' + ' · ' + esc(portee(r)) + '</p>' +
       '<table style="width:100%;border-collapse:collapse;font-size:9pt;">' + lignes + '</table>' +
       '<p style="font-size:7.5pt;color:#6a7385;margin:2mm 0 0;">' + (r.reserves || []).map(esc).join(' ') + '</p></div>';
   }
 
-  var api = { htmlRapport: htmlRapport, couvert: couvert, ETATS: ETATS, NIVEAUX: NIVEAUX };
+  // Terrain complet : contour de la parcelle principale + contours des parcelles ajoutées → un seul ensemble de polygones.
+  // Rend { geometrie, parcelles } ; une parcelle ajoutée sans contour n'est pas comptée (sans_contour).
+  function polygones(g) {
+    if (!g) return [];
+    if (g.type === 'Feature') return polygones(g.geometry);
+    if (g.type === 'Polygon') return [g.coordinates];
+    if (g.type === 'MultiPolygon') return g.coordinates.slice();
+    return [];
+  }
+  function terrainComplet(principale, ajoutees) {
+    var base = polygones(principale); if (!base.length) return { geometrie: principale || null, parcelles: principale ? 1 : 0, sans_contour: 0 };
+    var n = 1, sans = 0, tous = base;
+    (ajoutees || []).forEach(function (f) { var p = polygones(f); if (p.length) { tous = tous.concat(p); n++; } else sans++; });
+    return { geometrie: n > 1 ? { type: 'MultiPolygon', coordinates: tous } : principale, parcelles: n, sans_contour: sans };
+  }
+  function portee(r) {
+    if (r.au_point) return 'contrôle fait au point de l\'adresse : le contour de la parcelle n\'est pas connu';
+    var n = r.parcelles || 1;
+    return (n > 1 ? 'sur le contour des ' + n + ' parcelles du terrain' : 'sur le contour de la parcelle') + ', environ ' + nombre(r.surface_terrain_m2) + ' m²' +
+      (r.sans_contour ? ' — ' + r.sans_contour + ' parcelle' + (r.sans_contour > 1 ? 's ajoutées non contrôlées' : ' ajoutée non contrôlée') + ' (contour introuvable au cadastre)' : '');
+  }
+
+  var api = { htmlRapport: htmlRapport, couvert: couvert, terrainComplet: terrainComplet, portee: portee, ETATS: ETATS, NIVEAUX: NIVEAUX };
   window.FidiZonages = api;
   if (!document) return;
 
@@ -66,7 +88,7 @@
     b.innerHTML = '<div class="zn-tete"><h4><i class="bi bi-shield-check"></i>Zonages réglementaires du terrain</h4>' +
       '<span class="zn-niveau zn-niv-' + esc(r.niveau) + '">' + esc(NIVEAUX[r.niveau] || '') + '</span></div>' +
       '<p class="zn-note">' + esc(r.territoire_nom) + ' — relevé du ' + esc(dateFr(r.releve_le)) + ' · ' +
-        (r.au_point ? 'contrôle fait au point de l\'adresse : le contour de la parcelle n\'est pas connu' : 'sur le contour de la parcelle, environ ' + nombre(r.surface_terrain_m2) + ' m²') +
+        esc(portee(r)) +
         ' · <button type="button" class="cpt-lien-texte" data-zn="relever">Relever de nouveau</button></p>' +
       '<div class="zn-tableau"><table><thead><tr><th scope="col">Zonage</th><th scope="col">Sur le terrain</th><th scope="col">Détail, règle et source</th></tr></thead><tbody>' + r.zonages.map(ligne).join('') + '</tbody></table></div>' +
       '<ul class="zn-reserves">' + (r.reserves || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>';
@@ -77,9 +99,10 @@
   function charger(lat, lon, geometrie, force) {
     var d = window.__fidiData || {}, loc = d.localisation || {}, insee = loc.citycode || '';
     etat.dernier = { lat: lat, lon: lon, geometrie: geometrie };
+    var t = terrainComplet(geometrie, window.__extraParcFeatures || []); geometrie = t.geometrie;
     if (!couvert(insee)) { afficher(null); return Promise.resolve(null); }
     // Relevé déjà fait pour cette étude : il est réaffiché, sauf s'il avait été fait au point et que le contour est maintenant connu.
-    if (!force && d.zonages && d.zonages.couvert && d.zonages.zonages && !(geometrie && d.zonages.au_point)) { afficher(d.zonages); return Promise.resolve(d.zonages); }
+    if (!force && d.zonages && d.zonages.couvert && d.zonages.zonages && !(geometrie && (d.zonages.au_point || (d.zonages.parcelles || 1) !== t.parcelles))) { afficher(d.zonages); return Promise.resolve(d.zonages); }
     var tour = ++etat.tour, g = geometrie || (lat && lon ? { type: 'Point', coordinates: [Number(lon), Number(lat)] } : null);
     if (!g) { afficher({ couvert: true, erreur: 'Le terrain n\'est pas localisé : contrôle impossible.' }); return Promise.resolve(null); }
     attente('Zonages réglementaires : archéologie, 50 pas géométriques, forêt publique, zone agricole…');
@@ -89,6 +112,7 @@
       .then(function (x) {
         if (tour !== etat.tour) return null;           // une demande plus récente est partie
         if (!x.ok) { afficher({ couvert: true, erreur: x.j.error || 'Le contrôle des zonages n\'a pas pu être fait.' }); return null; }
+        if (!x.j.au_point) { x.j.parcelles = t.parcelles; x.j.sans_contour = t.sans_contour; }
         if (window.__fidiData === d) d.zonages = x.j;  // gardé avec l'étude
         afficher(x.j); return x.j;
       });

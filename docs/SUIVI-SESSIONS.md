@@ -70,7 +70,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.64.0 | 2026-11-30 | Claude Code (cloud) | Versions d'une étude : copie gardée avant chaque relance, tuile « Versions », reprise d'une copie | `87e5f0e` |
 | 1.64.1 | 2026-11-30 | Claude Code (cloud) | Correction : redirection de /api/etude-versions placée avant la règle générale | `4458b22` |
 | 1.64.2 | 2026-12-11 | Claude Code (cloud) | Fiche de compte vue par un délégué : bloc d'encaissement masqué | `45caa00` |
-| 1.65.0 | 2026-12-11 | Claude Code (cloud) | Zonages réglementaires outre-mer : forêt publique, 50 pas, archéologie, zone agricole (971, 972, 973, 978) | (ce commit) |
+| 1.65.0 | 2026-12-11 | Claude Code (cloud) | Zonages réglementaires outre-mer : forêt publique, 50 pas, archéologie, zone agricole (971, 972, 973, 978) | `3ac14ca` |
+| 1.66.0 | 2026-12-15 | Claude Code (cloud) | Carte interactive des aléas (PPRN Martinique, calques comme la carte de l'étude) ; zonages contrôlés sur toutes les parcelles du terrain | (ce commit) |
 
 ## État des branches au 2026-11-16
 

@@ -35,6 +35,7 @@
 <link href="/mes-documents.css" rel="stylesheet"/>
 <link href="/assistance.css" rel="stylesheet"/>
 <link href="/zonages.css" rel="stylesheet"/>
+<link href="/carte-aleas.css" rel="stylesheet"/>
 <link href="/presentation.css" rel="stylesheet"/>
 <link href="/compte-statistiques.css" rel="stylesheet"/>
 <link href="/compte.css" rel="stylesheet"/>
@@ -2278,6 +2279,7 @@ function _pprOverlayUrl(bbox, W, H){
 // Dispatcher : Martinique → PPRN officiel (préfecture 972) ; ailleurs → Géorisques.
 async function renderAleasPpr(lat, lon){
   var wrap=document.getElementById('aleasPprWrap'); if(!wrap) return;
+  try { if(window.FidiCarteAleas) FidiCarteAleas.demonter(); } catch(e){}
   if(lat==null||lon==null){ wrap.classList.add('d-none'); return; }
   var isMq = lat>=14 && lat<=15 && lon<=-60.5 && lon>=-61.6;
   if(isMq){
@@ -2318,14 +2320,12 @@ function renderAleasMq(b, lat, lon){
   wrap.innerHTML =
     '<div class="fw-bold mb-2" style="color:var(--fidi-blue);"><i class="bi bi-exclamation-octagon me-1"></i>Localisation et détails des aléas au point indiqué</div>'+
     '<div class="row g-3 align-items-start">'+
-      '<div class="col-md-4">'+
-        (mapImg ? '<div style="position:relative;display:inline-block;width:100%;max-width:240px;">'+
-          '<img src="'+mapImg+'" alt="Zonage réglementaire PPRN Martinique" style="width:100%;border:1px solid #cdd6e2;border-radius:8px;display:block;" onerror="this.parentNode.style.display=\'none\'">'+
-          '<i class="bi bi-geo-alt-fill" title="Point analysé" style="position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);color:#d6336c;font-size:1.7rem;line-height:1;filter:drop-shadow(0 0 2px #fff) drop-shadow(0 1px 1px #fff);pointer-events:none;"></i>'+
-          '<div class="small text-muted mt-1" style="font-size:.66rem;">📍 point analysé (centre)</div>'+
-        '</div>' : '')+
+      '<div class="col-lg-7 al-carte-zone">'+
+        '<div id="aleasCarte" class="al-carte" role="application" aria-label="Carte du zonage réglementaire PPRN et des aléas"></div>'+
+        '<p class="al-carte-aide">Bouton des calques en haut à droite : fonds de carte, cadastre, zonage PLU et cartes d\'aléas. Contour rose : parcelle étudiée ; violet : parcelles ajoutées.</p>'+
+        '<div id="aleasLegende" class="al-legende"></div>'+
       '</div>'+
-      '<div class="col-md-8">'+
+      '<div class="col-lg-5">'+
         '<div class="mb-2">'+zonBadge+'</div>'+
         '<div class="table-responsive"><table class="table table-sm align-middle mb-1" style="font-size:.85rem;">'+
           '<thead style="background:#efe9d9;color:#4a4238;font-size:.7rem;text-transform:uppercase;"><tr><th>Aléa</th><th class="text-center">Niveau au point</th></tr></thead>'+
@@ -2333,6 +2333,7 @@ function renderAleasMq(b, lat, lon){
       '</div>'+
     '</div>'+
     '<div class="small text-muted mt-1">Source <b>officielle : PPRN Martinique</b> (préfecture 972). Détail <b>au point indiqué</b> (non à la parcelle entière). Un PPR approuvé par arrêté préfectoral est une servitude d\'utilité publique opposable ; seul le document original approuvé fait foi. <a href="http://carto.pprn972.fr/carto/web/" target="_blank" rel="noopener">Carte officielle PPRN972 ↗</a></div>';
+  try { if(window.FidiCarteAleas) FidiCarteAleas.monter(document.getElementById('aleasCarte'), { lat:lat, lon:lon, legende:document.getElementById('aleasLegende') }); } catch(e){}
 }
 async function renderAleasGeorisques(lat, lon){
   var wrap=document.getElementById('aleasPprWrap'); if(!wrap) return;
@@ -3293,6 +3294,10 @@ function refreshExtraParcellesUI(){
     elParc.appendChild(div);
   }
   try { drawExtraParcelles(); } catch(e){}
+  try { if(window.FidiCarteAleas && FidiCarteAleas.parcelles) FidiCarteAleas.parcelles(); } catch(e){}
+  // Zonages réglementaires : le contrôle porte sur tout le terrain (parcelle principale + parcelles ajoutées).
+  try { var _zg=window.__fidiGpu||{}, _zl=(window.__fidiData||{}).localisation||{};
+    if(feats.length && _zg.parcelleGeom && window.FidiZonages && FidiZonages.charger) FidiZonages.charger(_zl.lat, _zl.lon, _zg.parcelleGeom); } catch(e){}
 }
 
 // Réhydrate les parcelles supplémentaires d'une étude rechargée (les globales volatiles
@@ -5388,7 +5393,7 @@ function _recapBuildHTML(){
   try {
     var _ap=document.getElementById('aleasPprWrap');
     if(_ap && !_ap.classList.contains('d-none') && _ap.children.length){
-      aleasHtml=_ap.innerHTML.replace(/(src|href)="\/api\//g,'$1="'+location.origin+'/api/');
+      aleasHtml=((window.FidiCarteAleas && FidiCarteAleas.htmlImpression) ? FidiCarteAleas.htmlImpression(_ap, (window.__fidiAleas||{}).mapImg) : _ap.innerHTML).replace(/(src|href)="\/api\//g,'$1="'+location.origin+'/api/');
     }
   } catch(e){}
   // Tableau des transactions (rayon de l'étude) — tel qu'affiché, LIMITÉ aux 10 premières lignes.
@@ -6667,6 +6672,7 @@ function copyShareUrl(){
 <script src="/etude-actions.js" defer></script>
 <script src="/etude-versions.js" defer></script>
 <script src="/zonages.js" defer></script>
+<script src="/carte-aleas.js" defer></script>
 <script src="/valorisation.js" defer></script>
 <script src="/mes-documents.js" defer></script>
 <script src="/assistance.js" defer></script>

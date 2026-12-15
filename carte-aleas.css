@@ -1,0 +1,10 @@
+/* Carte interactive des aléas (PPRN Martinique) — carte-aleas.js */
+.al-carte-zone { min-width: 0; }
+.al-carte { height: 380px; border: 1px solid #cdd6e2; border-radius: 8px; background: #eef2f7; z-index: 0; }
+.al-carte-aide { margin: .35rem 0 0; font-size: .72rem; color: #6a7385; }
+.al-legende { display: flex; flex-wrap: wrap; gap: .5rem 1rem; margin-top: .5rem; }
+.al-legende:empty { display: none; }
+.al-legende figure { margin: 0; max-width: 100%; }
+.al-legende figcaption { font-size: .72rem; font-weight: 700; color: var(--fidi-blue); margin-bottom: .15rem; }
+.al-legende img { max-width: 100%; height: auto; display: block; }
+.al-carte .leaflet-control-layers-expanded { max-height: 300px; overflow-y: auto; }
