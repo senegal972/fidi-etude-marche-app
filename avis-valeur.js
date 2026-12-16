@@ -232,7 +232,7 @@
         entretienPct: 0, // terrain : décote d'entretien / remise en état (nettoyage, débroussaillage)
         vetusteManuel: '', commentaire: ''
       },
-      loc: { adresse: '', lat: '', lon: '', sismicite: '', radon: '', ppr: '', icpe: '', risquesDetail: '', commentaire: '' },
+      loc: { adresse: '', lat: '', lon: '', sismicite: '', radon: '', ppr: '', icpe: '', risquesDetail: '', zonages: '', secteurs: '', carteAleas: '', commentaire: '' },
       comparables: [],
       acm: { prixM2Manuel: '' },
       ponderation: { active: false,
@@ -748,7 +748,7 @@
     if (radon && typeof radon === 'object' && radon.classe) out.radon = 'Catégorie ' + String(radon.classe).trim();
     // PPRN / synthèse : liste des risques recensés (gaspar)
     var syn = Array.isArray(r.synthese) ? r.synthese : [];
-    if (syn.length) out.ppr = Array.from(new Set(syn)).slice(0, 6).join(' ; ');
+    if (syn.length) out.ppr = Array.from(new Set(syn)).join(' ; ');
     if (fidi && fidi.score && fidi.score.axes && fidi.score.axes.risques) out.detail = fidi.score.axes.risques.detail || '';
     return out;
   }
@@ -769,7 +769,8 @@
     var mapImg = hasGeo ? ignStaticMapUrl(num(L.lat), num(L.lon)) : '';
     return head('Localisation & risques', 'Carte du bien, risques naturels et PPRN') +
       (hasGeo
-        ? '<div class="av-map-wrap"><img class="av-map-img" src="' + esc(mapImg) + '" alt="Carte de localisation (IGN)"/><span class="av-map-pin" title="Bien">📍</span></div>'
+        ? '<div class="av-cartes"><figure class="av-carte"><div class="av-map-wrap"><img class="av-map-img" src="' + esc(mapImg) + '" alt="Carte de localisation (IGN)"/><span class="av-map-pin" title="Bien">📍</span></div><figcaption>Situation du bien (fond IGN)</figcaption></figure>' +
+          (L.carteAleas ? '<figure class="av-carte"><div class="av-map-wrap"><img class="av-map-img" src="' + esc(L.carteAleas) + '" alt="Zonage réglementaire du PPRN et cadastre"/><span class="av-map-pin" title="Bien">📍</span></div><figcaption>Zonage réglementaire du PPRN et parcelles cadastrales <span class="av-prefill-flag">étude</span></figcaption></figure>' : '') + '</div>'
         : '<div class="av-tip" style="padding:.8rem;">Lancez une analyse dans l\'étude (ou renseignez latitude/longitude) pour afficher la carte.</div>') +
       '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0;">' +
       (mapsUrl ? '<a class="btn btn-sm btn-outline-primary" href="' + mapsUrl + '" target="_blank" rel="noopener"><i class="bi bi-geo-alt me-1"></i>Voir sur Google Maps</a>' : '') +
@@ -782,7 +783,11 @@
       fld('Sismicité', 'loc.sismicite', { flag: true }) + fld('Radon', 'loc.radon', { flag: true }) +
       fld('PPRN', 'loc.ppr', { flag: true, tip: 'Plan(s) de prévention des risques naturels' }) +
       fld('Synthèse risques', 'loc.risquesDetail', { flag: true }) +
-      '</div></div>' +
+      '</div>' +
+      fld('Zones de risque sur le terrain', 'loc.secteurs', { flag: true, ta: true, rows: 2, tip: 'Secteurs du PPRN qui couvrent le terrain et surface constructible restante (potentiel constructible de l\'étude)' }) +
+      fld('Zonages réglementaires', 'loc.zonages', { flag: true, ta: true, rows: 2, tip: 'Forêt publique, 50 pas géométriques, archéologie, zone agricole (relevé de l\'étude)' }) +
+      fld('Installations classées (ICPE)', 'loc.icpe', { flag: true }) +
+      '</div>' +
       fld('Commentaire localisation / environnement', 'loc.commentaire', { type: 'textarea', rows: 2 });
   }
 
@@ -831,6 +836,59 @@
     return pres.length ? 'Au point étudié : ' + pres.slice(0, 6).join(', ') : '';
   }
 
+  // Parcelles du terrain étudié : la parcelle principale (GPU) puis celles ajoutées dans l'étude (contours lus au cadastre,
+  // `__extraParcFeatures`). Une surface ajoutée à la main, sans référence (`__terrainExtra`), devient une ligne sans numéro.
+  function parcellesEtude() {
+    var gpu = window.__fidiGpu || {}, p = gpu.parcelle || {}, out = [];
+    if (Array.isArray(gpu.parcelles) && gpu.parcelles.length > 1) return gpu.parcelles.filter(function (x) { return x && (x.section || x.numero || x.contenance); });
+    if (p.section || p.numero || Number(p.contenance) > 0) out.push({ section: p.section || '', numero: p.numero ? String(p.numero) : '', feuille: p.feuille || '', contenance: Number(p.contenance) || 0 });
+    var somme = 0;
+    (window.__extraParcFeatures || []).forEach(function (f) {
+      var pp = (f && f.properties) || {}, c = Math.round(Number(pp.contenance) || 0);
+      if (!(pp.section || pp.numero || c)) return;
+      somme += c; out.push({ section: pp.section || '', numero: pp.numero ? String(pp.numero) : '', feuille: pp.feuille || '', contenance: c });
+    });
+    var ajoute = (window.__terrainExtra || []).reduce(function (a, b) { return a + (Number(b) || 0); }, 0);
+    if (Math.round(ajoute - somme) > 0) out.push({ section: '', numero: '', feuille: '', contenance: Math.round(ajoute - somme), note: 'Surface ajoutée dans l\'étude, sans référence cadastrale' });
+    return out;
+  }
+  // Potentiel constructible calculé par l'étude (implantation.js) : emprise au sol maximale et surface de plancher.
+  function potentielEtude() {
+    var r = window.__fidiImplantation; if (!r) return null;
+    var emprise = Math.round(Number(r.emprise_max_m2 != null ? r.emprise_max_m2 : r.emprise_m2) || 0), sdp = Math.round(Number(r.sdp) || 0);
+    return (emprise > 0 || sdp > 0) ? { emprise: emprise, sdp: sdp, retire: Math.round(Number(r.retire_m2) || 0), restant: Math.round(Number(r.restant_m2) || 0), surface: Math.round(Number(r.surface) || 0) } : null;
+  }
+  // Champ rempli d'office : remplacé tant que l'utilisateur ne l'a pas modifié (la dernière valeur posée est gardée dans `_auto`).
+  function poserAuto(obj, cle, valeur, anciennes) {
+    if (!obj || valeur == null || valeur === '') return;
+    obj._auto = obj._auto || {};
+    var actuel = obj[cle], v = String(valeur);
+    var libre = actuel == null || actuel === '' || String(actuel) === String(obj._auto[cle]) || (anciennes || []).some(function (a) { return a != null && String(a) === String(actuel); });
+    if (libre) { obj[cle] = v; obj._auto[cle] = v; }
+  }
+  // Zonages réglementaires relevés par l'étude (forêt publique, 50 pas, archéologie, zone agricole) : une phrase par zonage présent.
+  function zonagesEtudeTexte(fidi) {
+    var r = fidi && fidi.zonages; if (!r || !r.couvert || !Array.isArray(r.zonages)) return '';
+    var Z = window.FidiZonages, t = [];
+    r.zonages.forEach(function (z) {
+      if (z.etat !== 'present' && z.etat !== 'arrete_carte') return;
+      var m = z.surface_m2 ? ' (environ ' + fmt(Math.round(z.surface_m2)) + ' m²)' : '';
+      t.push(z.titre + ' : ' + ((Z && Z.ETATS && Z.ETATS[z.etat]) || 'présent') + m + (z.indicatif ? ' — indicatif' : ''));
+    });
+    var non = r.zonages.filter(function (z) { return z.etat === 'non_releve'; }).map(function (z) { return z.titre; });
+    if (non.length) t.push('Non relevé (source indisponible) : ' + non.join(', '));
+    return t.join(' ; ');
+  }
+  // Secteurs de risque qui couvrent le terrain (potentiel constructible de l'étude) : nom, surface, effet.
+  function secteursEtudeTexte() {
+    var r = window.__fidiImplantation; if (!r || !Array.isArray(r.secteurs) || !r.secteurs.length) return '';
+    var t = r.secteurs.filter(function (x) { return x && x.m2 > 0; }).map(function (x) {
+      return (x.nom || 'Secteur') + ' : environ ' + fmt(Math.round(x.m2)) + ' m²' + (x.retire ? ' (retiré du terrain constructible)' : ' (constructible sous prescriptions)');
+    });
+    if (!t.length) return '';
+    return 'Sur le terrain' + (r.surface ? ' (' + fmt(Math.round(r.surface)) + ' m²)' : '') + ' — ' + t.join(' ; ') + (r.restant_m2 != null ? '. Terrain constructible restant : environ ' + fmt(Math.round(r.restant_m2)) + ' m²' : '') + '.';
+  }
+
   // Ré-injecte les champs « ÉTUDE » géographiques & cadastraux sur un avis EXISTANT.
   // Appelé par le prefill ET à chaque ouverture (resync), pour que les zones à badge « étude »
   // (localisation & risques, cadastre, droits à bâtir, zonage) reflètent toujours l'étude courante.
@@ -850,6 +908,15 @@
     var aleasPoint = aleasEtudeTexte();
     if (lr.ppr || aleasPoint) d.loc.ppr = [lr.ppr, aleasPoint].filter(Boolean).join(' — ');
     if (lr.detail) d.loc.risquesDetail = lr.detail;
+    // Carte du zonage des risques avec le cadastre (PPRN de Martinique), zonages réglementaires et secteurs qui couvrent le terrain.
+    try {
+      var al = window.__fidiAleas || {};
+      d.loc.carteAleas = al.mapImg ? String(al.mapImg) : (d.loc.carteAleas || '');
+      poserAuto(d.loc, 'zonages', zonagesEtudeTexte(fidi));
+      poserAuto(d.loc, 'secteurs', secteursEtudeTexte());
+      var icp = fidi.risques && fidi.risques.icpe, ic = icp == null ? null : (Array.isArray(icp) ? icp.length : (typeof icp === 'object' ? icp.count : icp));
+      if (ic != null && ic !== '') poserAuto(d.loc, 'icpe', ic + ' installation' + (Number(ic) > 1 ? 's' : '') + ' classée' + (Number(ic) > 1 ? 's' : '') + ' dans le périmètre de l\'étude');
+    } catch (e) {}
     try {
       var estMed = Number((fidi.estimation || {}).valeur_med) || 0;
       if (estMed > 0 && d.bien && !d.bien._prixVerifie && num(d.bien.prixVente) === estMed) { d.bien.prixVente = ''; d.bien._prixRetire = true; }
@@ -885,14 +952,19 @@
     d.cadastre = d.cadastre || {};
     if (!Array.isArray(d.cadastre.parcelles)) d.cadastre.parcelles = [];
     if (!d.cadastre.mode) d.cadastre.mode = 'simple';
-    var gpuParcelles = Array.isArray(gpu.parcelles) ? gpu.parcelles.filter(function (p) { return p && (p.section || p.numero || p.contenance); }) : null;
+    var gpuParcelles = parcellesEtude();
+    var contenanceSeule = contenance;                       // parcelle principale seule (valeurs posées avant la 1.70)
     if (gpuParcelles && gpuParcelles.length > 1) {
+      // Les parcelles de l'étude sont reprises ; celles que l'utilisateur a ajoutées à la main dans l'avis sont gardées à la suite.
+      var manuelles = (d.cadastre.mode === 'multiple' ? d.cadastre.parcelles : []).filter(function (p) { return p && !/^(Étude|Surface ajoutée dans l'étude)/.test(String(p.note || '')) && !gpuParcelles.some(function (g) { return String(g.section || '') === String(p.section || '') && String(g.numero || '') === String(p.numero || ''); }); });
+      var anciennes = {}; (d.cadastre.parcelles || []).forEach(function (p) { anciennes[String(p.section || '') + '|' + String(p.numero || '')] = p; });
       d.cadastre.mode = 'multiple';
       d.cadastre.parcelles = gpuParcelles.map(function (p) {
-        return { section: p.section || '', numero: p.numero ? String(p.numero) : '', feuille: p.feuille ? String(p.feuille) : '',
-          contenance: p.contenance ? String(Math.round(Number(p.contenance))) : '', origine: p.origine || '',
-          nue: isTerrain(d.bien.type), zonage: zonageStr, note: 'Étude' };
-      });
+        var a = anciennes[String(p.section || '') + '|' + String(p.numero || '')] || {};
+        return { section: p.section || '', numero: p.numero ? String(p.numero) : '', feuille: p.feuille ? String(p.feuille) : (a.feuille || ''),
+          contenance: p.contenance ? String(Math.round(Number(p.contenance))) : '', origine: p.origine || a.origine || '',
+          nue: a.nue != null ? a.nue : isTerrain(d.bien.type), zonage: a.zonage || zonageStr, note: p.note || 'Étude' };
+      }).concat(manuelles);
     } else {
       if (parc.section && !d.cadastre.section) d.cadastre.section = parc.section;
       if (parc.numero && !d.cadastre.numero) d.cadastre.numero = String(parc.numero);
@@ -917,8 +989,20 @@
       var emp = empriseMedianeZone(zoneG.typezone, cp);   // fraction 0..1, 0 si non constructible
       if (emp > 0) shobEt = Math.round(terrainCad * emp);
     }
-    if (shonEt > 0 && !num(d.cadastre.shonAutorisee)) d.cadastre.shonAutorisee = String(Math.round(shonEt));
-    if (shobEt > 0 && !num(d.cadastre.shobAutorisee)) d.cadastre.shobAutorisee = String(Math.round(shobEt));
+    // Valeur que l'avis posait avant la 1.70 (parcelle principale seule) : reconnue pour être remplacée par celle du terrain entier.
+    var shobAncien = 0;
+    if (contenanceSeule > 0 && terrainCad > contenanceSeule) {
+      if (regle && regle.emprise_pct > 0) shobAncien = Math.round(contenanceSeule * regle.emprise_pct / 100);
+      else { var empA = empriseMedianeZone(zoneG.typezone, (loc.postcode) || (d.bien && d.bien.cp) || ''); if (empA > 0) shobAncien = Math.round(contenanceSeule * empA); }
+    }
+    // Potentiel constructible de l'étude (reculs, zones de risque retirées, espaces verts) : il prime sur l'estimation par l'emprise.
+    var pot = potentielEtude();
+    d.cadastre.potentielEtude = pot;
+    if (pot && pot.emprise > 0) shobEt = pot.emprise;
+    // Surface de plancher : pour un terrain seulement — pour un bien bâti, elle servirait de base à la comparaison à la place de la surface habitable.
+    if (pot && pot.sdp > 0 && isTerrain(d.bien.type)) shonEt = pot.sdp;
+    if (shonEt > 0) poserAuto(d.cadastre, 'shonAutorisee', Math.round(shonEt));
+    if (shobEt > 0) poserAuto(d.cadastre, 'shobAutorisee', Math.round(shobEt), [shobAncien || null]);
     // Terrain multi-parcelles : la surface du bien = contenance TOTALE (somme), pas la 1re parcelle.
     if (isTerrain(d.bien.type)) {
       var _ct = contenanceTotale(d.cadastre);
@@ -1246,6 +1330,19 @@
     return origine + (t.length ? 'Détail : ' + t.join(' ; ') + '. ' : '') + 'Pourcentage indicatif, sans barème officiel, à confirmer par des ventes comparables.';
   }
 
+  // Grand terrain : le prix au m² de référence (parcelle d'environ 1 000 m²) baisse avec la surface — prix × (1000 / S)^α, plancher 2 €/m² —
+  // puis × K pour un acquéreur professionnel. Même règle que les tableaux de l'étude ; partagée par « Valeur vénale retenue » et la fourchette.
+  function abattementTerrain(data) {
+    var b = data.bien || {}, st = data.strategie || {}, S = contenanceTotale(data.cadastre) || num(b.surfaceCarrez);
+    var estTer = isTerrain(b.type);
+    var on = estTer && S > 0 && String(st.abattementContenanceOn) !== 'false';
+    var alpha = num(st.abattementAlpha) || 0.20;
+    var K = (estTer && st.destinataireType === 'professionnel') ? (num(st.promoteurK) || 0.62) : 1;
+    return { on: on, alpha: alpha, K: K, surface: S,
+      brut: function (p) { return (on && p > 0) ? Math.max(2, p * Math.pow(1000 / S, alpha)) : p; },
+      prix: function (p) { return ((on && p > 0) ? Math.max(2, p * Math.pow(1000 / S, alpha)) : p) * K; } };
+  }
+
   function compute(data) {
     var b = data.bien, m = data.marche, c = data.calcul, M = data.methodes || {};
     var s = num(b.surfaceCarrez), p = num(b.prixVente), loyer = num(b.loyer);
@@ -1256,12 +1353,14 @@
     var rendementBrut = p > 0 && loyer > 0 ? (loyer * 12 / p) * 100 : 0;
 
     // Référence étude (comparaison brute, conservée pour affichage)
-    var vlBas = Math.round(s * num(m.moyenneBas));
-    var vlMoy = Math.round(s * num(m.moyenneMoyen));
-    var vlHaut = Math.round(s * num(m.moyenneHaut));
+    var AB0 = abattementTerrain(data);                       // terrain : prix au m² ramené à la taille du terrain, comme dans l'étude
+    var vlBas = Math.round(s * AB0.prix(num(m.moyenneBas)));
+    var vlMoy = Math.round(s * AB0.prix(num(m.moyenneMoyen)));
+    var vlHaut = Math.round(s * AB0.prix(num(m.moyenneHaut)));
 
     // ── Méthodes ──
-    var acm = acmRetenuM2(data);
+    var acmRef = acmRetenuM2(data), AB = abattementTerrain(data);
+    var acm = (AB.on || AB.K !== 1) ? Math.round(AB.prix(acmRef)) : acmRef;   // terrain : prix au m² ramené à la taille du terrain
     var stats = acmStats(data);
     var sPond = surfacePonderee(data);
     var valComparaison = acm > 0 && s > 0 ? Math.round(acm * s / 1000) * 1000 : 0;
@@ -1282,12 +1381,24 @@
       { key: 'capitalisation', label: 'Capitalisation du revenu', on: !!(M.capitalisation && M.capitalisation.on), poids: num(M.capitalisation && M.capitalisation.poids), val: valeurCapi },
       { key: 'cout', label: 'Coût (sol + construction)', on: !!(M.cout && M.cout.on), poids: num(M.cout && M.cout.poids), val: valCout }
     ];
+    // Formule en clair et, quand la méthode ne peut pas être calculée, ce qui manque (affichés dans « Valeur vénale retenue »).
+    var uS = isTerrain(b.type) ? 'm² de terrain' : 'm²';
+    var srcAcm = (data.acm && data.acm.prixM2Manuel) ? 'prix saisi' : (stats.count ? 'médiane de ' + stats.count + ' comparable' + (stats.count > 1 ? 's' : '') : 'prix moyen du marché (étude)');
+    var F = {
+      comparaison: { f: valComparaison ? (acm !== acmRef
+          ? fmt(Math.round(acmRef)) + ' €/m² (' + srcAcm + ') ramené à ' + fmt(Math.round(acm)) + ' €/m² pour un terrain de ' + fmt(s) + ' m²' + (AB.K !== 1 ? ' et un acquéreur professionnel' : '') + ' × ' + fmt(s) + ' ' + uS
+          : fmt(Math.round(acm)) + ' €/m² (' + srcAcm + ') × ' + fmt(s) + ' ' + uS) : '', m: !(s > 0) ? 'surface du bien à renseigner (rubrique « Le bien »)' : 'aucun prix au m² : ajoutez des comparables ou saisissez le prix ci-dessous' },
+      surfacePonderee: { f: valSurfPond ? fmt(Math.round(acm)) + ' €/m² × ' + fmt(Math.round(sPond * 10) / 10) + ' m² pondérés (surface + annexes × coefficient)' : '', m: !(acm > 0) ? 'aucun prix au m²' : 'surface du bien à renseigner' },
+      capitalisation: { f: valeurCapi ? fmt(loyer) + ' € de loyer × 12 mois ÷ ' + String(taux).replace('.', ',') + ' %' : '', m: !(loyer > 0) ? 'loyer mensuel à renseigner (rubrique « Le bien »)' : 'taux de capitalisation à renseigner' },
+      cout: { f: valCout ? fmtE(num(cout.valeurTerrain)) + ' de terrain + ' + fmt(num(cout.coutConstructionM2)) + ' €/m² × ' + fmt(s) + ' m² − ' + vetCout + ' % de vétusté' : '', m: !(s > 0) ? 'surface du bien à renseigner' : 'coût de construction au m² à renseigner ci-dessous' }
+    };
+    methodes.forEach(function (e) { e.formule = F[e.key].f; e.manque = e.val > 0 ? '' : F[e.key].m; });
     var wsum = 0, vsum = 0;
     methodes.forEach(function (e) {
       e.actif = e.on && e.val > 0 && e.poids > 0;
       if (e.actif) { wsum += e.poids; vsum += e.val * e.poids; }
     });
-    methodes.forEach(function (e) { e.contribution = e.actif ? Math.round(e.val * e.poids / wsum) : 0; });
+    methodes.forEach(function (e) { e.contribution = e.actif ? Math.round(e.val * e.poids / wsum) : 0; e.part = e.actif ? Math.round(e.poids / wsum * 100) : 0; });
     var valPonderee = wsum > 0 ? Math.round((vsum / wsum) / 1000) * 1000 : 0;
 
     // Valeur retenue (fourchette) — pondérée, décote d'état puis d'occupation, override manuel conservé
@@ -1304,10 +1415,12 @@
     return {
       prixM2: prixM2, rendementBrut: rendementBrut, valeurCapi: valeurCapi,
       vlBas: vlBas, vlMoy: vlMoy, vlHaut: vlHaut,
-      acmM2: acm, acmMedian: stats.median, acmMean: stats.mean, acmCount: stats.count,
+      acmM2: acm, acmRefM2: acmRef, acmMedian: stats.median, acmMean: stats.mean, acmCount: stats.count,
       surfacePond: sPond, valComparaison: valComparaison, valSurfPond: valSurfPond, valCout: valCout,
       methodes: methodes, valPonderee: valPonderee,
       vetuste: vetuste, decoteEtat: decoteEtat, centralEtat: centralEtat, decoteContr: decoteContr, centralContr: centralContr,
+      central: central, centralFinal: Math.round(centralFinal), repliMarche: !valPonderee && vlMoy > 0, autoBas: autoBas, autoHaut: autoHaut,
+      bornesSaisies: !!(c.valeurOccupeeBasseManuel || c.valeurOccupeeHauteManuel),
       voccBas: voccBas, voccHaut: voccHaut
     };
   }
@@ -2023,57 +2136,73 @@
     }
     if (id === 'calcul') {
       var M = d.methodes, po = d.ponderation;
-      function methodRow(key, label) {
-        var mm = M[key] || {};
-        return '<div class="av-method-row">' +
-          '<label class="av-method-on"><input type="checkbox"' + (mm.on ? ' checked' : '') + ' data-p="methodes.' + key + '.on"/> ' + esc(label) + '</label>' +
-          '<span class="av-method-poids">poids <input type="number" min="0" max="100" value="' + esc(mm.poids) + '" data-p="methodes.' + key + '.poids"/> %</span>' +
-          '<span class="av-method-val" data-method-val="' + key + '">—</span></div>';
-      }
       var acmPlace = acmStats(d).median || num(d.marche.moyenneMoyen) || 0;
-      return head('Détermination de la valeur vénale', 'Méthodes combinées en une valeur retenue pondérée') +
-        '<div class="av-grid-3">' +
-        fld('€/m² ACM retenu', 'acm.prixM2Manuel', { type: 'number', tip: 'Vide = médiane comparables (' + (acmPlace ? fmt(acmPlace) + ' €' : '—') + ')', ph: acmPlace ? String(acmPlace) : '' }) +
-        fld('Taux de capitalisation (%)', 'calcul.tauxCapi', { type: 'number', step: '0.1', tip: 'Auto-suggéré selon région + secteur (CP du bien)' }) +
-        fld("Décote d'occupation (%)", 'calcul.decoteOccupation', { type: 'number', step: '1', tip: '0 libre — 5 à 15 % occupé' }) +
-        '</div>' +
-        (function () {
-          var sTiers = Object.keys(CAPI_TIER_LABEL).map(function (k) {
-            return '<option value="' + k + '">' + CAPI_TIER_LABEL[k] + '</option>';
-          }).join('');
-          var rat = (d.calcul && d.calcul.tauxCapiRationale) || '';
-          return '<div class="alert alert-light border small py-2 mb-2" style="border-left:3px solid #b87333 !important;">' +
-            '<div class="d-flex flex-wrap gap-2 align-items-center">' +
-              '<i class="bi bi-percent"></i><label class="mb-0"><b>Secteur (surcharge manuelle) :</b></label>' +
-              '<select class="form-select form-select-sm" style="max-width:280px;" data-action="pick-capi-tier">' + sTiers + '</select>' +
-              '<button class="btn btn-sm btn-outline-primary" type="button" data-action="recalc-capi"><i class="bi bi-magic me-1"></i>Recalculer auto (depuis CP)</button>' +
-            '</div>' +
-            (rat ? '<div class="mt-1 text-muted"><i class="bi bi-info-circle me-1"></i>' + esc(rat) + '</div>' : '') +
-          '</div>';
-        })() +
-        '<div class="av-box"><div class="av-box-title">Méthodes & pondération</div>' +
-        methodRow('comparaison', 'Comparaison directe (ACM)') +
-        methodRow('surfacePonderee', 'Surface pondérée') +
-        methodRow('capitalisation', 'Capitalisation du revenu') +
-        methodRow('cout', 'Coût (sol + construction)') +
-        '<div class="av-tip" style="margin-top:.4rem;">Les méthodes cochées avec un poids &gt; 0 et une valeur calculable sont combinées (moyenne pondérée).</div></div>' +
-        (M.surfacePonderee.on ? '<div class="av-box"><div class="av-box-title">Surface pondérée (coefficients)</div><div class="av-grid-4">' +
-          '<div class="av-field"><label>Terrasse ' + (d.bien.terrasse ? '(' + esc(d.bien.terrasse) + ' m²)' : '') + '</label>' + fldRaw('ponderation.coefTerrasse', d.ponderation.coefTerrasse, 'number', '0.01') + '</div>' +
+      var REGL = {
+        comparaison: '<div class="av-grid-2">' +
+          fld('Prix au m² retenu (€/m²)', 'acm.prixM2Manuel', { type: 'number', ph: acmPlace ? String(acmPlace) : '', tip: 'Vide = ' + (acmStats(d).count ? 'médiane des comparables inclus' : 'prix moyen du marché repris de l\'étude') + (acmPlace ? ' : ' + fmt(acmPlace) + ' €/m²' : '') }) + '</div>',
+        surfacePonderee: '<div class="av-grid-4">' +
+          '<div class="av-field"><label>Terrasse ' + (d.bien.terrasse ? '(' + esc(d.bien.terrasse) + ' m²)' : '') + ' × coef</label>' + fldRaw('ponderation.coefTerrasse', d.ponderation.coefTerrasse, 'number', '0.01') + '</div>' +
           '<div class="av-field"><label>Balcon : m² × coef</label><div class="av-inline2">' + fldRaw('ponderation.surfBalcon', d.ponderation.surfBalcon, 'number') + fldRaw('ponderation.coefBalcon', d.ponderation.coefBalcon, 'number', '0.01') + '</div></div>' +
           '<div class="av-field"><label>Parking : m² × coef</label><div class="av-inline2">' + fldRaw('ponderation.surfParking', d.ponderation.surfParking, 'number') + fldRaw('ponderation.coefParking', d.ponderation.coefParking, 'number', '0.01') + '</div></div>' +
-          '<div class="av-field"><label>Jardin : m² × coef</label><div class="av-inline2">' + fldRaw('ponderation.surfJardin', d.ponderation.surfJardin, 'number') + fldRaw('ponderation.coefJardin', d.ponderation.coefJardin, 'number', '0.01') + '</div></div>' +
-          '</div></div>' : '') +
-        (M.cout.on ? '<div class="av-box"><div class="av-box-title">Méthode du coût</div><div class="av-grid-3">' +
+          '<div class="av-field"><label>Jardin : m² × coef</label><div class="av-inline2">' + fldRaw('ponderation.surfJardin', d.ponderation.surfJardin, 'number') + fldRaw('ponderation.coefJardin', d.ponderation.coefJardin, 'number', '0.01') + '</div></div></div>',
+        capitalisation: (function () {
+          var sTiers = Object.keys(CAPI_TIER_LABEL).map(function (k) { return '<option value="' + k + '">' + CAPI_TIER_LABEL[k] + '</option>'; }).join('');
+          var rat = (d.calcul && d.calcul.tauxCapiRationale) || '';
+          return '<div class="av-grid-2">' +
+            fld('Taux de capitalisation (%)', 'calcul.tauxCapi', { type: 'number', step: '0.1', tip: rat || 'Proposé selon la région et le secteur du bien' }) +
+            '<div class="av-field"><label>Secteur (pour proposer un taux)</label><select data-action="pick-capi-tier">' + sTiers + '</select>' +
+              '<button class="btn btn-sm btn-outline-primary mt-1" type="button" data-action="recalc-capi"><i class="bi bi-magic me-1"></i>Reprendre le taux proposé</button></div></div>';
+        })(),
+        cout: '<div class="av-grid-3">' +
           fld('Valeur du terrain (€)', 'methodes.cout.valeurTerrain', { type: 'number' }) +
-          fld('Coût construction (€/m²)', 'methodes.cout.coutConstructionM2', { type: 'number' }) +
-          fld('Vétusté (%)', 'methodes.cout.vetustePct', { type: 'number' }) +
-          '</div></div>' : '') +
-        '<div id="avResultBlock">' + renderResultBlock() + '</div>' +
-        '<div class="av-retained"><div class="av-r-label" style="margin-bottom:.5rem;">Valeur retenue ' + (b.statut === 'occupe' ? "en l'état occupé" : 'bien libre') + '</div>' +
-        '<div class="av-grid-2">' +
-        '<div class="av-field"><label style="color:rgba(255,255,255,.85);">Borne basse (€)</label><input type="number" value="' + esc(d.calcul.valeurOccupeeBasseManuel) + '" data-p="calcul.valeurOccupeeBasseManuel" placeholder="auto"/></div>' +
-        '<div class="av-field"><label style="color:rgba(255,255,255,.85);">Borne haute (€)</label><input type="number" value="' + esc(d.calcul.valeurOccupeeHauteManuel) + '" data-p="calcul.valeurOccupeeHauteManuel" placeholder="auto"/></div>' +
-        '</div><div style="font-size:.66rem;opacity:.7;">Laisser vide pour calcul automatique selon les paramètres ci-dessus.</div></div>';
+          fld('Coût de construction (€/m²)', 'methodes.cout.coutConstructionM2', { type: 'number' }) +
+          fld('Vétusté (%)', 'methodes.cout.vetustePct', { type: 'number', ph: String(vetusteGlobale(d)), tip: 'Vide = grille d\'état (' + vetusteGlobale(d) + ' %)' }) + '</div>'
+      };
+      var AIDE = {
+        comparaison: 'Le prix au m² des biens comparables, appliqué à la surface du bien.',
+        surfacePonderee: 'Comme la comparaison, en comptant aussi terrasse, balcon, parking et jardin pour une part de leur surface.',
+        capitalisation: 'Ce que vaut le bien d\'après le loyer qu\'il rapporte.',
+        cout: 'Le prix du terrain, plus ce que coûterait la construction, diminué de son usure.'
+      };
+      function methodRow(key, label) {
+        var mm = M[key] || {};
+        return '<div class="av-meth' + (mm.on ? ' av-meth-on' : '') + '" data-meth="' + key + '">' +
+          '<div class="av-meth-tete">' +
+            '<label class="av-method-on"><input type="checkbox"' + (mm.on ? ' checked' : '') + ' data-p="methodes.' + key + '.on"/> ' + esc(label) + '</label>' +
+            (mm.on ? '<span class="av-method-poids">Poids <input type="number" min="0" max="100" value="' + esc(mm.poids) + '" data-p="methodes.' + key + '.poids" aria-label="Poids de la méthode ' + esc(label) + ' en pour cent"/> %</span>' +
+              '<span class="av-method-val" data-method-val="' + key + '">—</span>' : '<span class="av-meth-off">non utilisée</span>') +
+          '</div>' +
+          '<div class="av-meth-aide">' + esc(AIDE[key]) + '</div>' +
+          (mm.on ? '<div class="av-meth-formule" data-method-formule="' + key + '"></div><div class="av-meth-regl">' + REGL[key] + '</div>' : '') +
+        '</div>';
+      }
+      return head('Détermination de la valeur vénale', 'Trois étapes : les méthodes, les décotes, la valeur retenue') +
+        '<div class="av-tip av-intro">La valeur retenue est la <b>moyenne des méthodes cochées</b>, chacune comptant selon son poids, <b>diminuée des décotes</b> (état du bien, contraintes du terrain, occupation). Tout se recalcule à mesure que vous saisissez.</div>' +
+        '<div class="av-etape"><div class="av-etape-titre"><span class="av-etape-num">1</span>Les méthodes de calcul</div>' +
+          '<div class="av-tip">Cochez les méthodes à utiliser. Le poids dit combien chacune compte : seul le rapport entre les poids importe (50 et 50 donnent le même résultat que 1 et 1).</div>' +
+          methodRow('comparaison', 'Comparaison avec les ventes et annonces') +
+          (isTerrain(b.type) && !((M.surfacePonderee || {}).on && num(b.terrasse) > 0) ? '' : methodRow('surfacePonderee', 'Surface pondérée (avec les annexes)')) +
+          (isTerrain(b.type) && !((M.capitalisation || {}).on && num(b.loyer) > 0) ? '' : methodRow('capitalisation', 'Capitalisation du loyer')) +
+          methodRow('cout', 'Coût : terrain + construction') +
+          '<div class="av-etape-total" data-calc-pondere></div>' +
+        '</div>' +
+        '<div class="av-etape"><div class="av-etape-titre"><span class="av-etape-num">2</span>Les décotes</div>' +
+          '<div class="av-grid-3">' +
+            '<div class="av-field"><label>État / vétusté</label><div class="av-cmp-calc" data-calc-etat></div><button type="button" class="av-lien" data-action="aller" data-sec="etat">Modifier dans « État &amp; vétusté »</button></div>' +
+            '<div class="av-field"><label>Contraintes du terrain</label><div class="av-cmp-calc" data-calc-contr></div><button type="button" class="av-lien" data-action="aller" data-sec="etat">Modifier dans « État &amp; vétusté »</button></div>' +
+            fld("Occupation (%)", 'calcul.decoteOccupation', { type: 'number', step: '1', tip: b.statut === 'occupe' ? 'Bien occupé : 5 à 15 % en général' : 'Sans effet : le bien est déclaré libre (rubrique « Le bien »)' }) +
+          '</div>' +
+          '<div id="avResultBlock">' + renderResultBlock() + '</div>' +
+        '</div>' +
+        '<div class="av-etape"><div class="av-etape-titre"><span class="av-etape-num">3</span>La valeur retenue</div>' +
+          '<div class="av-retained"><div class="av-r-label">Valeur retenue ' + (b.statut === 'occupe' ? "en l'état occupé" : 'bien libre') + '</div>' +
+          '<div class="av-retenue-chiffre" data-calc-retenue></div>' +
+          '<div class="av-grid-2">' +
+          '<div class="av-field"><label>Borne basse (€)</label><input type="number" value="' + esc(d.calcul.valeurOccupeeBasseManuel) + '" data-p="calcul.valeurOccupeeBasseManuel" placeholder="calculée"/></div>' +
+          '<div class="av-field"><label>Borne haute (€)</label><input type="number" value="' + esc(d.calcul.valeurOccupeeHauteManuel) + '" data-p="calcul.valeurOccupeeHauteManuel" placeholder="calculée"/></div>' +
+          '</div><div class="av-retenue-note">Les deux bornes sont calculées d\'office : valeur après décotes, moins 5 % et plus 5 %. Saisissez un montant pour l\'imposer, effacez-le pour revenir au calcul.</div></div>' +
+          '<div data-calc-controle></div>' +
+        '</div>';
     }
     if (id === 'swot') {
       var aRows = d.atouts.map(function (a, i) {
@@ -2561,18 +2690,16 @@
   function renderResultBlock() {
     var d = state.data, c = compute(d), occ = d.bien.statut === 'occupe';
     function rr(l, v, hl) { return '<div class="av-r-row' + (hl ? ' hl' : '') + '"><span>' + l + '</span><span>' + v + '</span></div>'; }
-    var rows = c.methodes.map(function (e) {
-      return rr(e.label + (e.actif ? ' · poids ' + e.poids + '%' : ' (inactif)'),
-        e.val ? fmtE(e.val) + (e.actif ? ' → ' + fmtE(e.contribution) : '') : '—');
-    }).join('');
-    return '<div class="av-result"><div class="av-box-title">✨ Synthèse multi-méthodes</div>' +
-      rr('Référence étude (comparaison brute)', fmtE(c.vlBas) + ' – ' + fmtE(c.vlMoy)) +
-      rows +
-      rr('Valeur pondérée (hors décote)', fmtE(c.valPonderee), true) +
-      (c.decoteEtat > 0 ? rr("Décote d'état / vétusté (-" + c.decoteEtat + '%)', fmtE(c.centralEtat)) : '') +
-      (c.decoteContr > 0 ? rr('Décote de contraintes du terrain (-' + String(c.decoteContr).replace('.', ',') + '%)', fmtE(c.centralContr)) : '') +
-      (occ ? rr("Après décote d'occupation (-" + d.calcul.decoteOccupation + '%)', fmtE(Math.round(c.centralContr * (1 - num(d.calcul.decoteOccupation) / 100)))) : '') +
-      rr('Valeur retenue (fourchette)', fmtE(c.voccBas) + ' – ' + fmtE(c.voccHaut), true) +
+    var pc = function (x) { return String(x).replace('.', ','); };
+    var dOcc = num(d.calcul.decoteOccupation), apresOcc = Math.round(c.centralContr * (1 - dOcc / 100));
+    return '<div class="av-result"><div class="av-box-title">Le calcul, ligne par ligne</div>' +
+      (c.repliMarche
+        ? rr('Aucune méthode calculable : prix moyen du marché (étude) × surface', fmtE(c.central), true)
+        : rr('Moyenne pondérée des méthodes', c.valPonderee ? fmtE(c.valPonderee) : '—', true)) +
+      rr('− État / vétusté' + (c.decoteEtat > 0 ? ' (' + pc(c.decoteEtat) + ' %)' : ''), c.decoteEtat > 0 ? '−' + fmtE(c.central - c.centralEtat) + ' → ' + fmtE(c.centralEtat) : 'aucune') +
+      rr('− Contraintes du terrain' + (c.decoteContr > 0 ? ' (' + pc(c.decoteContr) + ' %)' : ''), c.decoteContr > 0 ? '−' + fmtE(c.centralEtat - c.centralContr) + ' → ' + fmtE(c.centralContr) : 'aucune') +
+      rr('− Occupation' + (occ && dOcc > 0 ? ' (' + pc(dOcc) + ' %)' : ''), occ && dOcc > 0 ? '−' + fmtE(c.centralContr - apresOcc) + ' → ' + fmtE(apresOcc) : (occ ? 'aucune' : 'bien libre')) +
+      rr('Valeur après décotes', c.centralFinal ? fmtE(c.centralFinal) : '—', true) +
       '</div>';
   }
 
@@ -2605,12 +2732,36 @@
     c.methodes.forEach(function (e) {
       var sp = document.querySelector('[data-method-val="' + e.key + '"]');
       if (sp) { sp.textContent = e.val ? fmtE(e.val) : '—'; sp.style.opacity = e.actif ? '1' : '.5'; }
+      var fo = document.querySelector('[data-method-formule="' + e.key + '"]');
+      if (fo) {
+        fo.className = 'av-meth-formule' + (e.val ? '' : ' av-meth-manque');
+        fo.textContent = e.val
+          ? e.formule + ' = ' + fmtE(e.val) + (e.actif ? ' — compte pour ' + e.part + ' % du résultat' : (e.poids > 0 ? '' : ' — poids à 0 : non comptée'))
+          : 'Non calculable : ' + e.manque + '.';
+      }
     });
+    var q = function (sel) { return document.querySelector('#avFormContent ' + sel); };
+    var pc = function (x) { return String(x).replace('.', ','); };
+    var eP = q('[data-calc-pondere]');
+    if (eP) eP.innerHTML = c.repliMarche
+      ? '<span>Aucune méthode calculable — repli sur le prix moyen du marché × surface</span><b>' + fmtE(c.central) + '</b>'
+      : '<span>Moyenne pondérée des méthodes</span><b>' + (c.valPonderee ? fmtE(c.valPonderee) : '—') + '</b>';
+    var eE = q('[data-calc-etat]'); if (eE) eE.textContent = c.decoteEtat > 0 ? '−' + pc(c.decoteEtat) + ' %' : 'aucune';
+    var eC = q('[data-calc-contr]'); if (eC) eC.textContent = c.decoteContr > 0 ? '−' + pc(c.decoteContr) + ' %' + (contraintesAvis(state.data).saisie ? '' : ' (étude de marché)') : 'aucune';
+    var eR = q('[data-calc-retenue]'); if (eR) eR.textContent = (c.voccBas && c.voccHaut) ? fmtE(c.voccBas) + ' – ' + fmtE(c.voccHaut) : '—';
+    var eK = q('[data-calc-controle]');
+    if (eK) {
+      var Fk = null; try { Fk = natureCourante() === 'vente' ? syntheseFinale(state.data) : null; } catch (e) {}
+      eK.innerHTML = !Fk || !(Fk.net.synthese.central > 0) ? ''
+        : (Fk.coherent
+          ? '<div class="av-controle av-controle-ok"><i class="bi bi-check-circle me-1"></i>Contrôle : la rubrique « Fourchette multi-méthodes » donne ' + fmtE(Fk.net.synthese.central) + ' après décotes — les deux lectures concordent.</div>'
+          : '<div class="av-controle av-controle-ecart"><i class="bi bi-exclamation-triangle me-1"></i>Contrôle : la rubrique « Fourchette multi-méthodes » donne ' + fmtE(Fk.net.synthese.central) + ' après décotes, soit ' + fmt(Math.abs(Math.round(Fk.ecartPct))) + ' % d\'écart avec la valeur retenue ici. Le document le signalerait : rapprochez les deux (méthodes, poids ou bornes). <button type="button" class="av-lien" data-action="aller" data-sec="methodesv2">Voir la fourchette</button></div>');
+    }
     // placeholders auto des bornes retenues
     var pb = document.querySelector('[data-p="calcul.valeurOccupeeBasseManuel"]');
     var ph = document.querySelector('[data-p="calcul.valeurOccupeeHauteManuel"]');
-    if (pb) pb.placeholder = fmt(c.voccBas);
-    if (ph) ph.placeholder = fmt(c.voccHaut);
+    if (pb) pb.placeholder = c.autoBas ? fmt(c.autoBas) + ' (calculée)' : 'calculée';
+    if (ph) ph.placeholder = c.autoHaut ? fmt(c.autoHaut) + ' (calculée)' : 'calculée';
     if (state.preview) {
       var pv = document.getElementById('avPreview');
       if (pv) pv.innerHTML = '<div class="av-preview-page"><div class="avis-doc">' + buildAvisDocHTML(state.data, c) + '</div></div>';
@@ -3153,6 +3304,7 @@
     else if (a === 'cadastre-ign') prefillCadastreIgn();
     else if (a === 'veille-annonces') launchVeille();
     else if (a === 'veille-add') addVeilleItem(+t.dataset.veilleIdx);
+    else if (a === 'aller') showSection(t.dataset.sec);
     else if (a === 'veille-add-all') addVeilleAll();
     else if (a === 'veille-clear') { veilleMem = null; stopVeillePoll(); refreshVeilleBox(); }
     else if (a === 'import-extension') openExtensionImport();
@@ -3413,8 +3565,11 @@
       if (a.piscine) meta.push('piscine');
       if (a.vue_mer) meta.push('vue mer');
       var horsCible = a.hors_cible ? ' <span style="color:#dc3545;font-size:.7rem;" title="Hors cible (pieds dans l\'eau ou prix aberrant)">⚠ hors cible</span>' : '';
-      return '<div style="display:flex;gap:.5rem;align-items:flex-start;padding:.4rem 0;border-top:1px solid #eee;">' +
-        '<button class="btn btn-sm btn-outline-success" data-action="veille-add" data-veille-idx="' + i + '" title="Ajouter aux comparables">+</button>' +
+      var deja = veilleDejaLa(a);
+      return '<div class="av-veille-ligne' + (deja ? ' av-veille-ajoutee' : '') + '">' +
+        (deja
+          ? '<button class="btn btn-sm btn-success av-veille-btn" data-action="veille-add" data-veille-idx="' + i + '" aria-pressed="true" title="Ajoutée aux comparables — cliquer pour la retirer"><i class="bi bi-check-lg"></i><span class="visually-hidden">Ajoutée aux comparables</span></button>'
+          : '<button class="btn btn-sm btn-outline-success av-veille-btn" data-action="veille-add" data-veille-idx="' + i + '" aria-pressed="false" title="Ajouter aux comparables"><i class="bi bi-plus-lg"></i><span class="visually-hidden">Ajouter aux comparables</span></button>') +
         '<div style="flex:1;min-width:0;">' +
           '<div style="display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;">' + grpBadge + sim +
             '<span style="font-size:.7rem;color:#666;">' + esc(a.source || '') + '</span>' + horsCible + '</div>' +
@@ -3427,7 +3582,7 @@
     return constat +
       '<div class="av-box">' +
       '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:.3rem;">' +
-        '<b>' + items.length + ' annonce(s) trouvée(s)</b>' +
+        '<b>' + items.length + ' annonce(s) trouvée(s)' + (function () { var n = items.filter(veilleDejaLa).length; return n ? ' · <span class="av-veille-compte"><i class="bi bi-check-lg"></i> ' + n + ' ajoutée' + (n > 1 ? 's' : '') + ' aux comparables</span>' : ''; })() + '</b>' +
         '<span>' +
           '<button class="btn btn-sm btn-outline-success" data-action="veille-add-all"><i class="bi bi-plus-lg"></i> Tout ajouter</button> ' +
           '<button class="btn btn-sm btn-outline-secondary" data-action="veille-clear">Effacer</button> ' +
@@ -3480,24 +3635,46 @@
       segment: a.neuf ? 'neuf' : '',
       note: 'Veille auto ' + (a.date_releve || '') + (portail && !PORTAILS.some(function (x) { return x === source; }) ? ' · ' + portail.nom : '') +
         (a.proche ? ' · dans le périmètre' : ' · commune'),
-      inclus: a.__grp !== 'terrain' && !a.hors_cible   // terrains et hors-cible non inclus par défaut
+      // Hors cible : jamais inclus d'office. Un terrain trouvé n'entre dans le calcul que si le bien évalué est lui-même un terrain.
+      inclus: !a.hors_cible && (a.__grp !== 'terrain' || isTerrain((state.data.bien || {}).type))
     });
   }
 
   function addVeilleItem(idx) {
     var a = veilleItems()[idx];
     if (!a) return;
-    if (veilleDejaLa(a)) { toast('Annonce déjà ajoutée', true); return; }
-    state.data.comparables.push(veilleVersComparable(a));
-    toast('Annonce ajoutée aux comparables');
-    showSection('comparables');
+    // Second clic sur une annonce déjà cochée : elle est retirée des comparables.
+    if (veilleDejaLa(a)) {
+      var k = veilleCle(a.url, a.prix, veilleSurface(a));
+      state.data.comparables = (state.data.comparables || []).filter(function (c) { return veilleCle(c.lien, c.prix, c.surface) !== k; });
+      toast('Annonce retirée des comparables');
+    } else {
+      state.data.comparables.push(veilleVersComparable(a));
+      toast('Annonce ajoutée aux comparables');
+    }
+    if (window.FidiGuard) window.FidiGuard.setDirty();
+    scheduleAvisAutoSave();
+    redessinerSurPlace();
+  }
+  // Redessine la rubrique affichée sans déplacer la page (la liste des annonces est longue : on y garde sa place).
+  function redessinerSurPlace() {
+    var c = document.getElementById('avFormContent');
+    if (!c) { showSection(state.section); return; }
+    var pos = [];
+    for (var n = c; n && n !== document.body; n = n.parentElement) pos.push([n, n.scrollTop]);
+    c.innerHTML = renderSection(state.section);
+    refreshOutputs();
+    try { majAvancement(); } catch (e) {}
+    pos.forEach(function (x) { x[0].scrollTop = x[1]; });
   }
 
   function addVeilleAll() {
     var avant = (state.data.comparables || []).length;
     veilleItems().forEach(function (a) { if (!veilleDejaLa(a)) state.data.comparables.push(veilleVersComparable(a)); });
     toast(((state.data.comparables || []).length - avant) + ' annonce(s) ajoutée(s)');
-    showSection('comparables');
+    if (window.FidiGuard) window.FidiGuard.setDirty();
+    scheduleAvisAutoSave();
+    redessinerSurPlace();
   }
 
   // ── Profils territoriaux (miroir compact de _territoires.mjs, LOT F) ────────────
@@ -3865,9 +4042,18 @@
     var estTer = isTerrain(b.type);
     var m2 = comparablesM2(data);
     var comp = mv.comparaison || {};
-    var compBas = num(comp.prixM2Bas) || (m2.length ? Math.round(quantile(m2, 0.25)) : 0);
-    var compCen = num(comp.prixM2Central) || (m2.length ? Math.round(quantile(m2, 0.50)) : 0);
-    var compHau = num(comp.prixM2Haut) || (m2.length ? Math.round(quantile(m2, 0.75)) : 0);
+    var mq = data.marche || {}, mqCen = num(mq.moyenneMoyen);
+    var compSaisie = !!(num(comp.prixM2Bas) || num(comp.prixM2Central) || num(comp.prixM2Haut));
+    // Origine du prix au m² : saisie, comparables inclus, sinon prix du marché repris de l'étude (même repli que « Valeur vénale retenue »).
+    // Prix au m² imposé dans « Valeur vénale retenue » : repris ici, pour que les deux rubriques partent du même prix (±5 %, comme la fourchette retenue).
+    var retenuM2 = num((data.acm || {}).prixM2Manuel);
+    var compOrigine = compSaisie ? 'saisie' : (retenuM2 > 0 ? 'retenu' : (m2.length ? 'comparables' : (mqCen > 0 ? 'marche' : 'aucune')));
+    var autoBas = retenuM2 > 0 ? Math.round(retenuM2 * 0.95) : m2.length ? Math.round(quantile(m2, 0.25)) : (num(mq.moyenneBas) || Math.round(mqCen * 0.85));
+    var autoCen = retenuM2 > 0 ? retenuM2 : m2.length ? Math.round(quantile(m2, 0.50)) : mqCen;
+    var autoHau = retenuM2 > 0 ? Math.round(retenuM2 * 1.05) : m2.length ? Math.round(quantile(m2, 0.75)) : (num(mq.moyenneHaut) || Math.round(mqCen * 1.15));
+    var compBas = num(comp.prixM2Bas) || autoBas;
+    var compCen = num(comp.prixM2Central) || autoCen;
+    var compHau = num(comp.prixM2Haut) || autoHau;
     var sc = mv.solConstruction || {};
     var cf = sc.chargeFonciere || {};
     var vet = (sc.vetustePct !== '' && sc.vetustePct != null) ? num(sc.vetustePct) : vetusteGlobale(data);
@@ -3935,14 +4121,16 @@
     var forceTerrain = baseEval === 'terrain';
     var terrainOff = forceBati && !lesDeux && !forceTerrain; // neutralise terrain/SHOB
     var shonIn = (estTer || terrainOff) ? 0 : num(cad.shonAutorisee);
-    var shobForSC = terrainOff ? 0 : num(cad.shobAutorisee);
+    // Terrain nu : il n'y a pas de construction à valoriser — la surface constructible décrit un potentiel, pas un bâti existant.
+    var shobForSC = (terrainOff || estTer) ? 0 : num(cad.shobAutorisee);
     var surfaceHabIn = estTer ? contenance : num(b.surfaceCarrez);
     var nbLots = (mv.lots || []).length;
     // Activation auto : une méthode sans donnée ne tire pas la synthèse vers 0.
     // Override manuel possible via methodesV2.methodes (case cochée dans la pondération).
     var actives = (mv.methodes && typeof mv.methodes === 'object') ? Object.assign({}, mv.methodes) : {
       comparaison: compCen > 0,
-      solConstruction: (cfCen > 0 || shobForSC > 0 || num(sc.forfait) > 0),
+      // Sans valeur de terrain, le seul coût de construction n'est pas une valeur du bien : la méthode n'est pas utilisée.
+      solConstruction: cfCen > 0,
       capitalisation: nbLots > 0,
     };
     // Base bâti (lot) : la méthode terrain (Sol+construction) est forcée inactive même si
@@ -3960,7 +4148,9 @@
       taux: { bas: tBas, central: tCen, haut: tHau },
       poids: mv.poids || CALC.DEF.poids,
       methodes: actives,
-      _autoComparaison: !(num(comp.prixM2Bas) || num(comp.prixM2Central) || num(comp.prixM2Haut)),
+      _autoComparaison: !compSaisie, _compOrigine: compOrigine, _nbComparables: m2.length,
+      _compAuto: { bas: autoBas, central: autoCen, haut: autoHau },
+      _cfSaisie: !!(num(cf.bas) || num(cf.central) || num(cf.haut)), _nbLots: nbLots,
       _terr: terr, _estTerrain: estTer, _contenance: contenance,
       _destinataire: strat0.destinataireType || 'particulier', _K: K,
       _abattement: { on: absOn, alpha: alphaC, m2Brut: Math.round(m2Ter), m2Dec: Math.round(m2TerDec) },
@@ -3970,18 +4160,13 @@
 
   function renderMethodesV2() {
     var d = state.data, mv = d.methodesV2, inp = buildV2Input(d), r = CALC.calculerMethodes(inp);
-    function tri3(base, unit, tipAuto) {
-      return '<div class="av-grid-3">' +
-        '<div class="av-field"><label>Bas</label>' + fldRaw(base + '.bas', getPath(d, base + '.bas'), 'number') + '</div>' +
-        '<div class="av-field"><label>Central</label>' + fldRaw(base + '.central', getPath(d, base + '.central'), 'number') + '</div>' +
-        '<div class="av-field"><label>Haut</label>' + fldRaw(base + '.haut', getPath(d, base + '.haut'), 'number') + '</div>' +
-        '</div>' + (tipAuto ? '<div class="av-tip">' + esc(tipAuto) + '</div>' : '');
-    }
-    function methRow(label, m, active) {
-      return '<tr' + (active ? '' : ' style="opacity:.4;"') + '><td>' + esc(label) + '</td>' +
-        '<td style="text-align:right;">' + fmtE(m.bas) + '</td>' +
-        '<td style="text-align:right;font-weight:700;">' + fmtE(m.central) + '</td>' +
-        '<td style="text-align:right;">' + fmtE(m.haut) + '</td></tr>';
+    // Trois cellules bas / central / haut : une cellule vide montre en gris la valeur calculée d'office.
+    function tri3(base, auto, note) {
+      function c(k, lbl) {
+        var a = auto && auto[k] != null && auto[k] !== '' ? fmt(auto[k], (Math.abs(auto[k]) < 100 && auto[k] % 1) ? 1 : 0) : '';
+        return '<div class="av-field"><label>' + lbl + '</label><input type="number" step="any" value="' + esc(getPath(d, base + '.' + k) == null ? '' : getPath(d, base + '.' + k)) + '" data-p="' + base + '.' + k + '" placeholder="' + esc(a ? a + ' (calculé)' : '') + '"/></div>';
+      }
+      return '<div class="av-grid-3">' + c('bas', 'Bas') + c('central', 'Central') + c('haut', 'Haut') + '</div>' + (note ? '<div class="av-tip">' + note + '</div>' : '');
     }
     var rev = r.capitalisation;
     var lots = mv.lots || [];
@@ -4003,81 +4188,98 @@
     }).join('');
 
     var _terrLbl = (inp._terr && inp._terr.libelle) || '';
-    var baseLbl = inp._estTerrain ? ('terrain — contenance totale ' + fmt(r.comparaison.base) + ' m²') : (esc(r.comparaison.baseType) + ' ' + fmt(r.comparaison.base) + ' m²');
-    return head('Fourchette multi-méthodes', 'Comparaison · Sol + construction · Capitalisation → synthèse bas / central / haut') +
-      '<div class="av-tip" style="margin-bottom:.6rem;">Méthode d\'aide à la décision (ni notaire ni expert). Base de la comparaison : <b>' + (inp._estTerrain ? 'contenance totale du terrain' : 'SHON autorisée si renseignée, sinon surface habitable') + '</b>. Champs vides = auto (comparables inclus + <b>profil territoire ' + esc(_terrLbl) + '</b>).</div>' +
+    var act = r.actives, P = r.poids;
+    // Une méthode compte si elle est utilisée, que son poids est positif et qu'elle donne une valeur.
+    var cles = ['comparaison', 'solConstruction', 'capitalisation'];
+    var somme = cles.reduce(function (a, k) { return a + (act[k] && num(P[k]) > 0 ? num(P[k]) : 0); }, 0);
+    function part(k) { return act[k] && num(P[k]) > 0 && somme > 0 ? Math.round(num(P[k]) / somme * 100) : 0; }
+    // Pourquoi une méthode n'est pas utilisée (dit en clair, avec ce qu'il faut faire).
+    var RAISON = {
+      comparaison: inp.comparaison.central > 0 ? '' : 'aucun prix au m² : ajoutez des comparables (rubrique « Comparables ») ou saisissez un prix ci-dessous',
+      solConstruction: inp._terrainOff ? 'sans objet pour un lot de copropriété (base « bâti »)' : (inp.chargeFonciere.central > 0 ? '' : (inp._estTerrain ? 'prix au m² du terrain inconnu : complétez « Marché immobilier local » ou saisissez la valeur du terrain' : 'valeur du terrain à saisir ci-dessous (elle n\'est pas calculée d\'office pour un bien bâti)')),
+      capitalisation: inp._nbLots > 0 ? '' : 'aucun loyer : ajoutez un lot loué ci-dessous'
+    };
+    function etat(k) {
+      if (act[k] && num(P[k]) > 0) return '<span class="av-etat av-etat-ok">utilisée · ' + part(k) + ' %</span>';
+      if (act[k]) return '<span class="av-etat av-etat-non">poids à 0</span>';
+      return '<span class="av-etat av-etat-non">non utilisée</span>';
+    }
+    function ligne(k, label) {
+      var on = act[k] && num(P[k]) > 0, m = act[k] ? r[k] : { bas: 0, central: 0, haut: 0 };   // méthode non utilisée : aucun montant affiché
+      return '<tr class="' + (on ? '' : 'av-mm-off') + '"><th scope="row">' + esc(label) + '<div class="av-mm-etat">' + etat(k) + (!act[k] && RAISON[k] ? ' <span class="av-mm-raison">' + esc(RAISON[k]) + '</span>' : '') + '</div></th>' +
+        '<td>' + (m.central > 0 ? fmtE(m.bas) : '—') + '</td><td><b>' + (m.central > 0 ? fmtE(m.central) : '—') + '</b></td><td>' + (m.central > 0 ? fmtE(m.haut) : '—') + '</td></tr>';
+    }
+    function titre(n, label, k) { return '<div class="av-box-title av-mm-titre"><span>' + n + '. ' + label + '</span>' + etat(k) + '</div>' + (act[k] && r[k].central > 0 ? '<div class="av-mm-res">Résultat : <b>' + fmtE(r[k].bas) + '</b> · <b>' + fmtE(r[k].central) + '</b> · <b>' + fmtE(r[k].haut) + '</b> <span>(bas · central · haut)</span></div>' : (RAISON[k] ? '<div class="av-mm-res av-meth-manque">Pas de résultat : ' + esc(RAISON[k]) + '.</div>' : '')); }
 
-      // Base d'évaluation : bâti (lot) vs terrain — pilote l'activation de « Sol + construction ».
-      '<div class="av-box"><div class="av-box-title">Base d\'évaluation</div>' +
+    var origine = { saisie: 'prix saisis ci-dessous', comparables: 'les ' + inp._nbComparables + ' comparable' + (inp._nbComparables > 1 ? 's' : '') + ' inclus (quart bas, médiane, quart haut)', marche: 'le prix du marché repris de l\'étude (aucun comparable inclus pour l\'instant)', retenu: 'le prix au m² saisi dans « Valeur vénale retenue » (± 5 %)', aucune: 'rien pour l\'instant' }[inp._compOrigine];
+    var baseTxt = inp._estTerrain ? 'la contenance totale du terrain, ' + fmt(r.comparaison.base) + ' m²' : esc(r.comparaison.baseType) + ' ' + fmt(r.comparaison.base) + ' m²';
+    var baseRetenue = inp._terrainOff ? 'Le bâti seul (lot) : le terrain et la surface constructible de l\'immeuble sont ignorés, « Sol + construction » n\'est pas utilisée.' : (inp._baseEval === 'deux' ? 'Le bâti et le terrain.' : (inp._estTerrain ? 'Le terrain.' : 'Le bâti, avec son terrain s\'il est renseigné.'));
+    return head('Fourchette multi-méthodes', 'Trois méthodes, une fourchette basse · centrale · haute') +
+      '<div class="av-tip av-intro">Chaque méthode donne une valeur basse, centrale et haute ; la synthèse en fait la moyenne selon leur poids. <b>Une cellule vide n\'est pas un oubli</b> : elle affiche en gris la valeur calculée d\'office' + (_terrLbl ? ' (comparables, étude de marché, repères du territoire ' + esc(_terrLbl) + ')' : '') + '. Saisissez un chiffre pour la remplacer, effacez-le pour revenir au calcul. Aide à la décision : ni expertise ni acte notarié.</div>' +
+
+      '<div class="av-box av-mm-synthese">' +
+        '<div class="av-box-title">Résultat des méthodes, avant décote</div>' +
+        '<table class="av-mm-table"><thead><tr><th scope="col">Méthode</th><th scope="col">Bas</th><th scope="col">Central</th><th scope="col">Haut</th></tr></thead><tbody>' +
+          ligne('comparaison', 'Comparaison') + ligne('solConstruction', 'Sol + construction') + ligne('capitalisation', 'Capitalisation des loyers') +
+          '<tr class="av-mm-total"><th scope="row">Synthèse (moyenne pondérée)</th><td>' + fmtE(r.synthese.bas) + '</td><td><b>' + fmtE(r.synthese.central) + '</b></td><td>' + fmtE(r.synthese.haut) + '</td></tr>' +
+        '</tbody></table>' +
+        '<div class="av-tip">Arrondi au millier d\'euros (à 50 000 € au-dessus d\'un million).' + (somme > 0 ? '' : ' <b>Aucune méthode n\'a encore de quoi calculer</b> : voyez sous chaque méthode ce qui manque.') + '</div>' +
+      '</div>' +
+
+      '<div class="av-box"><div class="av-box-title">Sur quoi porte l\'évaluation</div>' +
         '<div class="av-grid-2">' +
-          '<div class="av-field"><label>Évaluer sur</label><select data-p="methodesV2.baseEval">' +
-            ['auto|Automatique', 'bati|Appartement / bâti (lot)', 'terrain|Terrain', 'deux|Les deux (bâti + terrain)'].map(function (o) { var v = o.split('|'); return '<option value="' + v[0] + '"' + ((inp._baseEval || 'auto') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') +
+          '<div class="av-field"><label>Évaluer</label><select data-p="methodesV2.baseEval">' +
+            ['auto|Automatique (selon le type de bien)', 'bati|Le bâti seul (appartement, lot)', 'terrain|Le terrain', 'deux|Le bâti et le terrain'].map(function (o) { var v = o.split('|'); return '<option value="' + v[0] + '"' + ((inp._baseEval || 'auto') === v[0] ? ' selected' : '') + '>' + v[1] + '</option>'; }).join('') +
           '</select></div>' +
-          '<div class="av-field"><label>Base retenue (calcul)</label><div class="av-cmp-calc">' + (inp._terrainOff ? 'Bâti / lot — terrain ignoré' : (inp._baseEval === 'deux' ? 'Bâti + terrain' : (inp._estTerrain ? 'Terrain' : 'Bâti'))) + '</div></div>' +
+          '<div class="av-field"><label>Ce qui est retenu</label><div class="av-cmp-calc">' + baseRetenue + '</div></div>' +
         '</div>' +
-        (inp._estAppart
-          ? '<div class="av-tip"><b>Copropriété (appartement)</b> : par défaut l\'évaluation porte sur le <b>lot</b> (surface Carrez), pas sur le terrain ni la SHOB de l\'immeuble — « Sol + construction » est désactivée. Choisissez « Terrain » ou « Les deux » uniquement si pertinent.</div>'
-          : '<div class="av-tip">Terrain à bâtir → « Terrain ». Bien bâti sur sa propre parcelle → « Les deux » combine bâti et foncier.</div>') +
+        '<div class="av-tip">Type du bien : <b>' + esc(d.bien.type || '—') + '</b>. Ce choix décide seulement si « Sol + construction » est utilisée : pour un appartement elle ne l\'est pas (le terrain appartient à la copropriété), pour un terrain ou une maison elle l\'est. Les deux autres méthodes ne changent pas.</div>' +
       '</div>' +
 
-      '<div class="av-box"><div class="av-box-title">1. Comparaison — €/m² (base ' + baseLbl + ')</div>' +
-        tri3('methodesV2.comparaison.prixM2', '€/m²', inp._autoComparaison ? ('Auto (P25/médiane/P75 des comparables inclus) : ' + fmt(inp.comparaison.bas) + ' / ' + fmt(inp.comparaison.central) + ' / ' + fmt(inp.comparaison.haut) + ' €/m². Renseignez pour forcer.') : 'Valeurs saisies manuellement.') +
-        (inp._estTerrain && inp._abattement && inp._abattement.on ? '<div class="av-tip">Terrain : le €/m² affiché est <b>déjà décoté</b> (abattement de contenance α=' + inp._abattement.alpha + (inp._K !== 1 ? ' × K ' + fmt(inp._K, 2) + ' opérateur' : '') + ') pour ' + fmt(inp._contenance) + ' m² — marché de référence ≈ ' + fmt((inp._compRef || {}).central) + ' €/m² (1 000 m²) → ' + fmt(inp.comparaison.central) + ' €/m². Aligné sur les tableaux de l\'étude (' + (inp._destinataire === 'professionnel' ? 'promoteur' : 'particulier') + ').</div>' : '') +
+      '<div class="av-box">' + titre(1, 'Comparaison', 'comparaison') +
+        '<div class="av-tip">Prix au m² × ' + baseTxt + '. Prix tirés de : <b>' + origine + '</b>.</div>' +
+        '<label class="av-mm-lbl">Prix au m² de référence (€/m²)</label>' +
+        tri3('methodesV2.comparaison.prixM2', inp._compAuto, '') +
+        (inp._estTerrain && inp._abattement && inp._abattement.on ? '<div class="av-tip">Grand terrain : le prix au m² de référence (celui d\'une parcelle d\'environ 1 000 m²) est réduit pour ' + fmt(inp._contenance) + ' m² — abattement de contenance α = ' + String(inp._abattement.alpha).replace('.', ',') + (inp._K !== 1 ? ', puis décote opérateur × ' + fmt(inp._K, 2) : '') + '. Prix appliqué : <b>' + fmt(inp.comparaison.bas) + ' · ' + fmt(inp.comparaison.central) + ' · ' + fmt(inp.comparaison.haut) + ' €/m²</b>. Réglage : rubrique « Stratégie &amp; coût acquéreur ».</div>' : '') +
       '</div>' +
 
-      '<div class="av-box"><div class="av-box-title">2. Sol + construction</div>' +
-        '<div class="av-tip">Valorise le foncier (charge foncière) + le bâti reconstruit à neuf, déprécié de la vétusté. Adapté au terrain à bâtir et au bien récent.</div>' +
-        '<label class="small text-muted">Charge foncière (totaux €, bas / central / haut)</label>' +
-        tri3('methodesV2.solConstruction.chargeFonciere', '€', 'Vide = €/m² terrain du marché (étude)' + ((inp._abattement && inp._abattement.on) ? (' décoté — abattement de contenance α=' + inp._abattement.alpha + ' : ' + fmt(inp._abattement.m2Brut) + ' → ' + fmt(inp._abattement.m2Dec) + ' €/m²') : '') + ' × contenance ' + (contenanceTotale(d.cadastre) || '—') + ' m²' + (inp._K !== 1 ? (' × K ' + fmt(inp._K, 2) + ' (opérateur)') : '') + ' → ' + fmtE(inp.chargeFonciere.central) + '. Renseignez pour forcer.') +
+      '<div class="av-box">' + titre(2, 'Sol + construction', 'solConstruction') +
+        '<div class="av-tip">Valeur du terrain (charge foncière) + ce que coûterait la construction, diminuée de sa vétusté. Adaptée au terrain à bâtir et au bien récent.</div>' +
+        '<label class="av-mm-lbl">Valeur du terrain — charge foncière (€)</label>' +
+        tri3('methodesV2.solConstruction.chargeFonciere', inp._cfSaisie ? null : inp.chargeFonciere, inp._estTerrain ? 'Calcul d\'office : prix au m² du terrain (étude)' + ((inp._abattement && inp._abattement.on) ? ' après abattement de contenance (' + fmt(inp._abattement.m2Brut) + ' → ' + fmt(inp._abattement.m2Dec) + ' €/m²)' : '') + ' × ' + fmt(inp._contenance) + ' m²' + (inp._K !== 1 ? ' × ' + fmt(inp._K, 2) + ' (acquéreur professionnel)' : '') + '.' : 'Pour un bien bâti, la valeur du terrain n\'est pas calculée d\'office : saisissez-la si vous utilisez cette méthode.') +
         '<div class="av-grid-4">' +
-          fld('Coût SHON (€/m²)', 'methodesV2.solConstruction.coutShonM2', { type: 'number', ph: String((inp._terr.cout || {}).shon || ''), tip: 'coût de construction neuf. Vide = profil ' + esc(_terrLbl) + ' (' + ((inp._terr.cout || {}).shon || '—') + ' €/m²)' }) +
-          fld('Coût annexes (€/m²)', 'methodesV2.solConstruction.coutAnnexesM2', { type: 'number', ph: String((inp._terr.cout || {}).annexes || ''), tip: 'sur (SHOB − SHON). Vide = profil territoire' }) +
-          fld('Forfait (€)', 'methodesV2.solConstruction.forfait', { type: 'number', tip: 'piscine / VRD / aménagements' }) +
-          fld('Vétusté (%)', 'methodesV2.solConstruction.vetustePct', { type: 'number', ph: String(vetusteGlobale(d)), tip: 'vide = grille d\'état (' + vetusteGlobale(d) + ' %)' }) +
+          fld('Coût de construction (€/m²)', 'methodesV2.solConstruction.coutShonM2', { type: 'number', ph: ((inp._terr.cout || {}).shon ? fmt((inp._terr.cout || {}).shon) + ' (repère)' : ''), tip: 'Surface constructible : ' + (inp.shon ? fmt(inp.shon) + ' m²' : 'non renseignée') }) +
+          fld('Coût des annexes (€/m²)', 'methodesV2.solConstruction.coutAnnexesM2', { type: 'number', ph: ((inp._terr.cout || {}).annexes ? fmt((inp._terr.cout || {}).annexes) + ' (repère)' : ''), tip: 'Sur la surface hors œuvre au-delà de la surface de plancher' }) +
+          fld('Forfait (€)', 'methodesV2.solConstruction.forfait', { type: 'number', tip: 'Piscine, voirie, aménagements' }) +
+          fld('Vétusté (%)', 'methodesV2.solConstruction.vetustePct', { type: 'number', ph: vetusteGlobale(d) + ' (grille d\'état)' }) +
         '</div>' +
-        '<label class="small text-muted">Prime de rareté (%, bas / central / haut)</label>' +
-        tri3('methodesV2.solConstruction.prime', '%', 'Sur-valeur d\'un foncier rare/recherché (vue mer, littoral, tension du marché). Vide = profil ' + esc(_terrLbl) + ' : ' + inp.prime.bas + ' / ' + inp.prime.central + ' / ' + inp.prime.haut + ' %.') +
-        '<div class="small text-muted">Bâti neuf : ' + fmtE(r.solConstruction.batiNeuf) + ' → déprécié ' + fmtE(r.solConstruction.batiDeprecie) + '.</div>' +
+        '<label class="av-mm-lbl">Prime de rareté (%)</label>' +
+        tri3('methodesV2.solConstruction.prime', inp.prime, 'Plus-value d\'un terrain rare ou recherché (vue mer, littoral, marché tendu).') +
+        (r.solConstruction.batiNeuf > 0 ? '<div class="av-tip">Construction à neuf : ' + fmtE(r.solConstruction.batiNeuf) + ' ; après vétusté : ' + fmtE(r.solConstruction.batiDeprecie) + '.</div>' : '') +
       '</div>' +
 
-      '<div class="av-box"><div class="av-box-title">3. Capitalisation multi-lots</div>' +
-        '<div class="av-tip">Valorise par le <b>revenu locatif</b> (baux annuels + locations saisonnières). Utile pour un bien loué / de rapport. <b>Sans lot, cette méthode est inactive</b> (mettez son poids à 0 ci-dessous). Ajoutez un lot par type (studio, T2…) et son mode.</div>' +
-        (lotRows || '<div class="av-tip">Aucun lot. Ajoutez les baux (annuel) et locations saisonnières.</div>') +
-        '<button class="av-add" data-listadd="methodesV2.lots" style="border:1px solid var(--av-blue);border-radius:6px;padding:.25rem .6rem;margin:.3rem 0;">+ Ajouter un lot</button>' +
-        '<div class="av-grid-4">' +
-          fld('Gestion saisonnière (%)', 'methodesV2.charges.gestionSaisonnierePct', { type: 'number', tip: 'frais de gestion sur le revenu saisonnier (conciergerie, ménage, commissions plateformes). Défaut 25 %' }) +
-          fld('Vacance (%)', 'methodesV2.charges.vacancePct', { type: 'number', tip: 'perte pour périodes inoccupées, sur le revenu annuel. Défaut 5 %' }) +
-          fld('Forfait charges (€/an)', 'methodesV2.charges.forfaitCharges', { type: 'number', tip: 'taxe foncière, PNO, entretien…' }) +
-          '<div class="av-field"><label>Revenu net</label><div class="av-cmp-calc hl">' + fmtE(rev.revenuNet) + '</div></div>' +
+      '<div class="av-box">' + titre(3, 'Capitalisation des loyers', 'capitalisation') +
+        '<div class="av-tip">Ce que vaut le bien d\'après les loyers qu\'il rapporte (baux à l\'année et locations saisonnières). Utile pour un bien loué ou de rapport ; sans loyer, la méthode n\'est pas utilisée.</div>' +
+        (lotRows || '') +
+        '<button class="av-add" data-listadd="methodesV2.lots" style="border:1px solid var(--av-blue);border-radius:6px;padding:.25rem .6rem;margin:.3rem 0;">+ Ajouter un lot loué</button>' +
+        (lots.length ? '<div class="av-grid-4">' +
+          fld('Gestion saisonnière (%)', 'methodesV2.charges.gestionSaisonnierePct', { type: 'number', ph: '25 (repère)', tip: 'Conciergerie, ménage, commissions' }) +
+          fld('Vacance (%)', 'methodesV2.charges.vacancePct', { type: 'number', ph: '5 (repère)', tip: 'Périodes sans locataire' }) +
+          fld('Charges (€/an)', 'methodesV2.charges.forfaitCharges', { type: 'number', tip: 'Taxe foncière, assurance, entretien' }) +
+          '<div class="av-field"><label>Revenu net par an</label><div class="av-cmp-calc hl">' + fmtE(rev.revenuNet) + '</div></div>' +
         '</div>' +
-        '<div class="small text-muted">Revenu brut ' + fmtE(rev.revenuBrut) + ' (annuel ' + fmtE(rev.revenuAnnuel) + ' + saisonnier ' + fmtE(rev.revenuSaisonnier) + ') − charges ' + fmtE(rev.charges) + '.</div>' +
-        '<label class="small text-muted mt-2 d-block">Taux de capitalisation (%, bas / central / haut)</label>' +
-        tri3('methodesV2.taux', '%', 'Rendement attendu. Taux bas → valeur haute. Vide = profil ' + esc(_terrLbl) + ' : ' + inp.taux.bas + ' / ' + inp.taux.central + ' / ' + inp.taux.haut + ' %.') +
+        '<div class="av-tip">Revenu brut ' + fmtE(rev.revenuBrut) + ' (à l\'année ' + fmtE(rev.revenuAnnuel) + ' + saisonnier ' + fmtE(rev.revenuSaisonnier) + ') − charges ' + fmtE(rev.charges) + '.</div>' +
+        '<label class="av-mm-lbl">Taux de capitalisation (%)</label>' +
+        tri3('methodesV2.taux', inp.taux, 'Rendement attendu par un acquéreur. Un taux bas donne une valeur haute.') : '') +
       '</div>' +
 
-      '<div class="av-box"><div class="av-box-title">Pondération (%)</div>' +
+      '<div class="av-box"><div class="av-box-title">Poids de chaque méthode</div>' +
         '<div class="av-grid-3">' +
-          fld('Comparaison', 'methodesV2.poids.comparaison', { type: 'number' }) +
-          fld('Sol + construction', 'methodesV2.poids.solConstruction', { type: 'number' }) +
-          fld('Capitalisation', 'methodesV2.poids.capitalisation', { type: 'number' }) +
+          fld('Comparaison', 'methodesV2.poids.comparaison', { type: 'number', tip: act.comparaison ? 'Compte pour ' + part('comparaison') + ' % de la synthèse' : 'Non utilisée' }) +
+          fld('Sol + construction', 'methodesV2.poids.solConstruction', { type: 'number', tip: act.solConstruction ? 'Compte pour ' + part('solConstruction') + ' % de la synthèse' : 'Non utilisée' }) +
+          fld('Capitalisation', 'methodesV2.poids.capitalisation', { type: 'number', tip: act.capitalisation ? 'Compte pour ' + part('capitalisation') + ' % de la synthèse' : 'Non utilisée' }) +
         '</div>' +
-      '</div>' +
-
-      '<div class="av-box" style="background:#0d2b52;color:#fff;">' +
-        '<div class="av-box-title" style="color:#fff;">Synthèse des méthodes, avant décote (moyenne pondérée, arrondie)</div>' +
-        '<table style="width:100%;font-size:.85rem;color:#fff;border-collapse:collapse;">' +
-          '<thead><tr><th style="text-align:left;">Méthode</th><th style="text-align:right;">Bas</th><th style="text-align:right;">Central</th><th style="text-align:right;">Haut</th></tr></thead>' +
-          '<tbody>' +
-            methRow('Comparaison', r.comparaison, r.actives.comparaison) +
-            methRow('Sol + construction', r.solConstruction, r.actives.solConstruction) +
-            methRow('Capitalisation', r.capitalisation, r.actives.capitalisation) +
-            '<tr style="border-top:2px solid rgba(255,255,255,.4);font-weight:800;font-size:1rem;"><td>SYNTHÈSE</td>' +
-              '<td style="text-align:right;">' + fmtE(r.synthese.bas) + '</td>' +
-              '<td style="text-align:right;">' + fmtE(r.synthese.central) + '</td>' +
-              '<td style="text-align:right;">' + fmtE(r.synthese.haut) + '</td></tr>' +
-          '</tbody>' +
-        '</table>' +
-        '<div class="small" style="color:rgba(255,255,255,.7);margin-top:.4rem;">Arrondi au 50 000 € au-dessus de 1 M€, au 1 000 € en dessous.</div>' +
+        '<div class="av-tip">Seul le rapport entre les poids compte, et seulement entre les méthodes utilisées : une méthode sans donnée ne tire pas la synthèse vers zéro.</div>' +
       '</div>' +
       renderPontValeur(syntheseFinale(d)) +
       renderLectureComparables(d);
@@ -4391,6 +4593,30 @@
       });
     })(actuel, neuf, defaultData(), true);
     return actuel;
+  }
+  // Complète les cellules restées vides avec ce que l'étude sait (prix du marché, sources, surface, commune, commentaire…).
+  // Une cellule déjà remplie n'est jamais touchée ; la référence, la date, la nature, le destinataire, le signataire, l'occupation
+  // et le prix de cession ne viennent jamais de l'étude. Rend le nombre de cellules complétées.
+  function completerDepuisEtude(actuel, neuf) {
+    var vide = function (v) { return v == null || v === '' || (Array.isArray(v) && !v.length); };
+    var estObjet = function (v) { return v && typeof v === 'object' && !Array.isArray(v); };
+    var JAMAIS = { 'metadata.ref': 1, 'metadata.date': 1, 'metadata.nature': 1, 'metadata.client': 1, 'bien.statut': 1, 'bien.prixVente': 1, 'bien.photos': 1, 'bien.type': 1 };
+    var n = 0, vierge0 = defaultData();
+    (function aller(cible, source, vierge, chemin) {
+      Object.keys(source).forEach(function (k) {
+        var ch = chemin ? chemin + '.' + k : k;
+        if (!chemin && (k === 'signataire' || k === 'comparables' || k === 'loyers' || k === 'vigilances' || k === 'atouts' || k.charAt(0) === '_')) return;
+        if (JAMAIS[ch] || k.charAt(0) === '_') return;
+        var s = source[k], v = vierge ? vierge[k] : undefined;
+        if (estObjet(s)) { if (cible[k] == null) cible[k] = {}; if (estObjet(cible[k])) aller(cible[k], s, estObjet(v) ? v : null, ch); return; }
+        if (vide(s) || JSON.stringify(s) === JSON.stringify(v)) return;          // rien à apporter
+        var c = cible[k];
+        // Liste vide, ou liste faite uniquement de lignes vides (modèle vierge) : remplacée ; sinon gardée.
+        var listeVide = Array.isArray(c) && c.every(function (x) { return x == null || x === '' || (typeof x === 'object' && Object.keys(x).every(function (y) { return vide(x[y]); })); });
+        if (vide(c) || (Array.isArray(s) && listeVide)) { cible[k] = JSON.parse(JSON.stringify(s)); n++; }
+      });
+    })(actuel, neuf, vierge0, '');
+    return n;
   }
   function doPrefill() {
     if (!window.__fidiData) { toast('Lancez d\'abord une analyse', true); return; }
@@ -6051,7 +6277,10 @@
       L.sismicite ? ['Sismicité', L.sismicite] : null,
       L.radon ? ['Radon', L.radon] : null,
       L.ppr ? ['PPRN — plans de prévention', L.ppr] : null,
-      L.risquesDetail ? ['Synthèse risques', L.risquesDetail] : null
+      L.risquesDetail ? ['Synthèse risques', L.risquesDetail] : null,
+      L.secteurs ? ['Zones de risque sur le terrain', L.secteurs] : null,
+      L.zonages ? ['Zonages réglementaires', L.zonages] : null,
+      L.icpe ? ['Installations classées', L.icpe] : null
     ].filter(Boolean);
     if (mapImg || riskLines.length) {
       var _sec21 = (Array.isArray(b.photos) && b.photos.length) ? '2.2' : '2.1';
@@ -6070,6 +6299,17 @@
             '<div style="position:absolute;top:35%;left:35%;width:30%;height:30%;border:2px solid #ffc107;pointer-events:none;box-shadow:0 0 0 2px rgba(255,255,255,.6);"></div>' +
           '</div>' +
           '<div style="font-size:8px;color:#5c6470;">📍 Bien analysé (marqueur rouge) · Fond cartographique © IGN — Géoplateforme</div>' +
+        '</div>';
+      }
+      if (L.carteAleas) {
+        html += '<div style="text-align:center;margin:8px 0;page-break-inside:avoid;">' +
+          '<div style="position:relative;display:inline-block;max-width:70%;">' +
+            '<img src="' + esc(L.carteAleas) + '" alt="Zonage réglementaire du PPRN et cadastre" style="max-width:100%;border:1px solid #bfbfbf;display:block;"/>' +
+            '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);pointer-events:none;">' +
+              '<svg width="26" height="35" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.4 0 12c0 8 12 20 12 20s12-12 12-20c0-6.6-5.4-12-12-12z" fill="#e4241c" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>' +
+            '</div>' +
+          '</div>' +
+          '<div style="font-size:8px;color:#5c6470;">Zonage réglementaire du plan de prévention des risques naturels et parcelles cadastrales — service officiel du PPRN de Martinique. Document indicatif : seul le plan approuvé fait foi.</div>' +
         '</div>';
       }
       if (riskLines.length) html += '<table>' + riskLines.map(function (r) { return row(r[0], esc(r[1])); }).join('') + '</table>';
@@ -6177,7 +6417,7 @@
             '<td class="center">' + (cp.ajustementPct ? (num(cp.ajustementPct) > 0 ? '+' : '') + cp.ajustementPct + ' %' : '—') + '</td>' +
             '<td class="center bold">' + fmt(Math.round(adj)) + ' €</td></tr>';
         }).join('') +
-        '<tr style="background:#eaf0f8;"><td class="bold" colspan="8">' + acmLbl + '</td><td class="center bold">' + fmt(calc.acmM2) + ' €</td></tr></table>';
+        '<tr style="background:#eaf0f8;"><td class="bold" colspan="8">' + acmLbl + '</td><td class="center bold">' + fmt(calc.acmRefM2 || calc.acmM2) + ' €</td></tr></table>';
     }
 
     if (_nature === 'location') {
@@ -6232,7 +6472,7 @@
           '<p style="font-size:8pt;color:#5c6470;font-style:italic;margin:-6px 0 6px;"><b>Taux de capitalisation retenu : ' + num(data.calcul.tauxCapi).toFixed(2) + ' %</b> — ' + esc(data.calcul.tauxCapiRationale) + '</p>' : '') +
         '<table><tr><th>Méthode</th><th class="center">Valeur</th><th class="center">Poids</th><th class="center">Contribution</th></tr>' +
         calc.methodes.map(function (e) {
-          return '<tr' + (e.actif ? '' : ' style="color:#9aa0a6;"') + '><td>' + esc(e.label) + '</td>' +
+          return '<tr' + (e.actif ? '' : ' style="color:#9aa0a6;"') + '><td>' + esc(e.label) + (e.actif && e.formule ? '<br><span style="font-size:7.5pt;color:#5c6470;">' + esc(e.formule) + '</span>' : '') + '</td>' +
             '<td class="center">' + (e.val ? fmtE(e.val) : '—') + '</td>' +
             '<td class="center">' + (e.actif ? e.poids + ' %' : '—') + '</td>' +
             '<td class="center bold">' + (e.actif ? fmtE(e.contribution) : '—') + '</td></tr>';
@@ -6619,6 +6859,11 @@
     var _sameEtude = state.data && state.data.__srcKey && state.data.__srcKey === freshKey;
     if (window.__fidiData && (!refDemande || _sameEtude)) {
       try { injectEtudeGeoCadastre(state.data, window.__fidiData, window.__fidiInputs); } catch (e) {}
+      // Avis déjà créé : les cellules encore vides sont complétées avec le travail fait dans l'étude (rien de saisi n'est remplacé).
+      try {
+        var _n = completerDepuisEtude(state.data, buildPrefillFromEtude(window.__fidiData, window.__fidiInputs));
+        if (_n) { state._completees = _n; scheduleAvisAutoSave(); }
+      } catch (e) {}
     }
     // Destinataire : celui de l'accueil, sinon concordance avec l'étude (dans les deux sens).
     var demanderDestinataire = false;
@@ -6632,6 +6877,7 @@
     try { showSection(state.section); }
     catch (e) { try { console.error('[avis] rendu partiel :', e); } catch (_) {} toast('Avis ouvert (données partielles)', true); }
     state.modal.show();
+    if (state._completees) { var _nc = state._completees; state._completees = 0; setTimeout(function () { toast(_nc + ' cellule' + (_nc > 1 ? 's' : '') + ' vide' + (_nc > 1 ? 's' : '') + ' complétée' + (_nc > 1 ? 's' : '') + ' depuis l\'étude — vos saisies sont conservées'); }, 900); }
     // Ancien avis : le prix de cession qui reprenait par erreur l'estimation de l'étude a été retiré — on le dit.
     try { if (state.data.bien && state.data.bien._prixRetire) { delete state.data.bien._prixRetire; toast('Prix de cession retiré : il reprenait l\'estimation de l\'étude. Saisissez-le s\'il existe.'); } } catch (e) {}
     // Avis déjà créé mais sans destinataire : on le demande tout de suite (une fois ; « sans destinataire » est mémorisé).
@@ -6816,6 +7062,8 @@
     _defaut: function () { return ensureExpertBlock(defaultData()); }, _donnees: function () { return state.data; }, _synthese: syntheseFinale, _contraintes: contraintesAvis, _contraintesTexte: contraintesTexte, _strategie: strategieCalc,
     _comparatif: comparatifAncienNeuf, _lecture: lectureComparables, _remarques: remarquesComparables,
     _veilleLiens: veilleLiens, _veilleVersComparable: veilleVersComparable,
+    // Pour tests/avis-etude.test.mjs
+    _completer: completerDepuisEtude, _poserAuto: poserAuto, _abattement: abattementTerrain, _v2: buildV2Input,
     // Pour avis-dossiers.js (fenêtre « Mes avis & versions »)
     lireLocal: lireLocal, supprimerLocal: supprimerLocal, charger: chargerAvis, resume: resumeAvis,
     documentHTML: function (d) { var x = ensureExpertBlock(JSON.parse(JSON.stringify(d))); return buildAvisDocHTML(x, compute(x)); },

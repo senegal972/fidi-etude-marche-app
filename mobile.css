@@ -59,6 +59,20 @@
   #avisModal .av-row input,#avisModal .av-row select,
   #avisModal .av-cmp-head select,#avisModal .av-cmp-head input,
   #avisModal .av-method-poids input{font-size:16px;min-height:42px;}
+  /* Valeur vénale retenue et fourchette multi-méthodes (1.70) : tout tient dans la largeur, sans défilement de côté. */
+  #avisModal .av-meth-aide,#avisModal .av-meth-formule,#avisModal .av-meth-regl{margin-left:0;}
+  #avisModal .av-meth-tete{gap:.4rem;}
+  #avisModal .av-method-val{margin-left:auto;}
+  #avisModal .av-etape{padding:.65rem;}
+  #avisModal .av-etape-total{flex-wrap:wrap;}
+  #avisModal .av-mm-table{font-size:.7rem;table-layout:fixed;}
+  #avisModal .av-mm-table thead th:first-child{width:31%;}
+  #avisModal .av-mm-table td{white-space:nowrap;letter-spacing:-.02em;}
+  #avisModal .av-mm-table th,#avisModal .av-mm-table td{padding:.3rem .1rem;overflow-wrap:anywhere;}
+  #avisModal .av-mm-total th,#avisModal .av-mm-total td{font-size:.72rem;}
+  #avisModal .av-retenue-chiffre{font-size:1.2rem;}
+  #avisModal .av-veille-btn{width:2.75rem;height:2.75rem;}
+  #avisModal .av-lien{font-size:.8rem;padding:.3rem 0;}
   #avisModal .av-field input[type=checkbox],#avisModal .av-field input[type=radio],
   #avisModal input[type=checkbox],#avisModal input[type=radio]{min-height:0;width:1.15rem;height:1.15rem;}
   #avisModal .av-field label{font-size:.8rem;}
@@ -91,7 +105,7 @@
   #avisModal .modal-footer .btn{min-height:42px;font-size:.8rem;padding:.3rem .5rem;white-space:nowrap;}
   #avisModal .modal-footer .btn > i.me-1{margin-right:.2rem!important;}
   /* L'état d'enregistrement passe sur la ligne de la valeur retenue. */
-  #avisModal .av-etat-enreg{position:absolute;right:.6rem;top:.4rem;font-size:.64rem;white-space:nowrap;}
+  #avisModal .av-etat-enreg{position:absolute;right:.6rem;top:.4rem;font-size:.64rem;white-space:nowrap;max-width:30vw;overflow:hidden;text-overflow:ellipsis;}
   #avisModal .av-etat-enreg br{display:none;}
 
   /* ── Fenêtre « Mes avis & versions » ──────────────────────── */

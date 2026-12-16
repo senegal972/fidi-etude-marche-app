@@ -46,6 +46,17 @@ vérifier en production qu'elle répond 401 sans session.
   du PLU », et emprise du règlement pour `shobAutorisee` avant `empriseMedianeZone`), `window.__fidiAleas` (`aleasEtudeTexte` → `loc.ppr`) et
   `metadata.refEtude` (`currentEtudeRef()`), et la fiche descriptive du bien (`bien.fiche`, voir « Valoriser le bien »). Non repris à ce jour :
   `__fidiDaafOnf`, `__fidiImplantation`, note de l'étude.
+- **Reprise complète de l'étude** (1.70.0) : `parcellesEtude()` (parcelle principale + `__extraParcFeatures` + reliquat de `__terrainExtra`) → `cadastre.mode = 'multiple'`
+  dès qu'il y a plusieurs parcelles ; `potentielEtude()` (`__fidiImplantation`) → `shobAutorisee` = emprise, `shonAutorisee` = surface de plancher (**terrain seulement** :
+  pour un bien bâti la SHON servirait de base à la comparaison) ; `loc.carteAleas` (`__fidiAleas.mapImg`), `loc.secteurs` (`secteursEtudeTexte`), `loc.zonages`
+  (`zonagesEtudeTexte`), `loc.icpe`. **`poserAuto(obj, cle, valeur, anciennes)`** : champ rempli d'office, suivi dans `obj._auto`, mis à jour tant que l'utilisateur ne l'a pas
+  modifié. **`completerDepuisEtude(actuel, neuf)`** (appelé par `open()` pour la même étude) : ne complète que les cellules vides — jamais `metadata.ref/date/nature/client`,
+  `bien.statut/prixVente/photos/type`, signataire, comparables, loyers. Non branché : avis rouvert depuis le cloud (`cloudReloadByRef`).
+- **Deux rubriques de valeur, mêmes bases** : `abattementTerrain(data)` (contenance, α, K professionnel) sert à `compute()` **et** à `buildV2Input()` ; `acm.prixM2Manuel` est
+  repris par la fourchette (`_compOrigine = 'retenu'`, ± 5 %) ; sans comparable, les deux partent du prix du marché de l'étude. Terrain nu : `shob = shon = 0` dans la
+  fourchette (aucune construction fictive). Bien bâti : « Sol + construction » active seulement si la charge foncière est saisie (`cfCen > 0`). Rubrique `calcul` : trois étapes
+  `.av-etape` (méthodes `.av-meth` avec `formule` / `manque` / `part`, décotes, valeur retenue + `data-calc-controle`) ; `renderMethodesV2` : tableau `.av-mm-table` en tête,
+  cellules vides avec la valeur d'office en gris (`tri3`). Annonces : bouton `.av-veille-btn` à deux états, `redessinerSurPlace()`. Tests : `tests/avis-etude.test.mjs`.
 - **Avancement** : `manquesRubrique(id)` → éléments essentiels vides (`[]` complète, `null` rien d'exigé) ; `majAvancement()` marque les onglets
   (`av-tab-ok` / `av-tab-manque`), les options de `#avSecSelect` et la barre `#avAvancement` (jauge, « Voir ce qui reste », liens `data-av-aller`).
   Appelé par `showSection()` et, à la saisie, par `planifierAvancement()`. Guide seulement : rien n'est bloqué.

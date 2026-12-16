@@ -223,3 +223,55 @@
 .av-av-liste li{display:flex;gap:.6rem;align-items:baseline;flex-wrap:wrap;}
 .av-av-liste button{background:none;border:0;padding:0;font-weight:700;color:var(--av-blue);text-decoration:underline;}
 .av-av-liste span{color:#5b6573;}
+
+/* ── Localisation : deux cartes côte à côte (situation, zonage des risques) ── */
+.av-cartes{display:flex;flex-wrap:wrap;gap:.75rem;align-items:flex-start;}
+.av-carte{margin:0;flex:1 1 260px;max-width:100%;}
+.av-carte figcaption{font-size:.7rem;color:var(--av-grey);margin-top:.2rem;}
+
+/* ── Annonces trouvées : ligne, bouton à deux états ── */
+.av-veille-ligne{display:flex;gap:.5rem;align-items:flex-start;padding:.4rem .3rem;border-top:1px solid #eee;border-left:3px solid transparent;}
+.av-veille-ajoutee{background:#eef8f1;border-left-color:#198754;}
+.av-veille-btn{flex:0 0 auto;width:2.1rem;height:2.1rem;padding:0;display:inline-flex;align-items:center;justify-content:center;}
+.av-veille-compte{color:#146c43;font-weight:700;}
+
+/* ── Valeur vénale retenue : trois étapes ── */
+.av-intro{font-style:normal;font-size:.8rem;color:var(--av-ink);background:#f4f6fa;border-left:3px solid var(--av-blue);border-radius:4px;padding:.5rem .7rem;margin-bottom:.4rem;}
+.av-etape{border:1px solid var(--av-grey-light);border-radius:10px;padding:.8rem .9rem;margin-top:.8rem;background:#fff;}
+.av-etape-titre{display:flex;align-items:center;gap:.5rem;font-weight:800;color:var(--av-blue);font-size:.95rem;margin-bottom:.4rem;}
+.av-etape-num{flex:0 0 auto;width:1.6rem;height:1.6rem;border-radius:50%;background:var(--av-blue);color:#fff;display:inline-flex;align-items:center;justify-content:center;font-size:.85rem;}
+.av-meth{border:1px solid var(--av-grey-light);border-radius:8px;padding:.55rem .7rem;margin-top:.5rem;background:#fafbfc;}
+.av-meth-on{background:var(--av-lightblue);border-color:#b9cdea;}
+.av-meth-tete{display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;}
+.av-meth-off{font-size:.72rem;color:var(--av-grey);}
+.av-meth-aide{font-size:.74rem;color:var(--av-grey);margin:.15rem 0 0 1.4rem;}
+.av-meth-formule{font-size:.8rem;color:var(--av-ink);margin:.35rem 0 0 1.4rem;font-weight:600;}
+.av-meth-manque{color:#9a5b00;font-weight:600;}
+.av-meth-regl{margin:.45rem 0 0 1.4rem;}
+.av-etape-total{display:flex;justify-content:space-between;gap:.8rem;align-items:baseline;margin-top:.6rem;padding-top:.5rem;border-top:2px solid var(--av-blue);font-size:.9rem;color:var(--av-blue);}
+.av-etape-total b{font-size:1.05rem;white-space:nowrap;}
+.av-lien{background:none;border:0;padding:0;color:var(--av-blue);text-decoration:underline;font-size:.72rem;cursor:pointer;text-align:left;}
+.av-retained label{color:rgba(255,255,255,.85);}
+.av-retenue-chiffre{font-size:1.5rem;font-weight:800;margin:.2rem 0 .6rem;}
+.av-retenue-note{font-size:.7rem;opacity:.8;margin-top:.4rem;}
+.av-controle{font-size:.78rem;border-radius:6px;padding:.45rem .6rem;margin-top:.6rem;}
+.av-controle-ok{background:#eef8f1;color:#146c43;border:1px solid #b6e0c2;}
+.av-controle-ecart{background:#fff4e5;color:#7a4a00;border:1px solid #f0c987;}
+
+/* ── Fourchette multi-méthodes ── */
+.av-mm-table{width:100%;border-collapse:collapse;font-size:.84rem;}
+.av-mm-table th,.av-mm-table td{padding:.35rem .4rem;border-bottom:1px solid var(--av-grey-light);vertical-align:top;}
+.av-mm-table thead th{font-size:.7rem;text-transform:uppercase;letter-spacing:.03em;color:var(--av-grey);text-align:right;}
+.av-mm-table thead th:first-child,.av-mm-table tbody th{text-align:left;font-weight:600;}
+.av-mm-table td{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums;}
+.av-mm-off td,.av-mm-off th{color:#8a93a0;}
+.av-mm-total th,.av-mm-total td{border-top:2px solid var(--av-blue);border-bottom:0;color:var(--av-blue);font-weight:800;font-size:.95rem;}
+.av-mm-etat{font-weight:400;margin-top:.15rem;}
+.av-mm-raison{font-size:.72rem;color:#9a5b00;}
+.av-etat{display:inline-block;font-size:.66rem;font-weight:700;border-radius:10px;padding:1px 8px;white-space:nowrap;}
+.av-etat-ok{background:#d9f0e1;color:#0f5132;}
+.av-etat-non{background:#eceff4;color:#525c6d;}
+.av-mm-titre{display:flex;justify-content:space-between;align-items:center;gap:.5rem;flex-wrap:wrap;}
+.av-mm-res{font-size:.84rem;margin-bottom:.4rem;}
+.av-mm-res span{font-size:.7rem;color:var(--av-grey);}
+.av-mm-lbl{display:block;font-size:.76rem;font-weight:700;color:var(--av-ink);margin:.5rem 0 .2rem;}

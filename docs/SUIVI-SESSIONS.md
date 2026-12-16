@@ -75,7 +75,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.67.0 | 2026-12-15 | Claude Code (cloud) | Potentiel constructible : zones du PPRN et zones A / N retirées, terrain restant, bouton d'implantation, références cadastrales et parcelles voisines ; carte des aléas hors Martinique (Géorisques) | `0d94b66` |
 | 1.67.1 | 2026-12-16 | Claude Code (cloud) | Potentiel constructible : zones orange du PPRN retirées d'office (demande de l'utilisateur) | 2609832 |
 | 1.68.0 | 2026-12-16 | Claude Code (cloud) | Estimation vénale : impact des contraintes avant / après ; valeur du terrain sur le total des parcelles ; tuile du bien analysé alignée | 2163617 |
-| 1.69.0 | 2026-12-16 | Claude Code (cloud) | Avis de valeur : décote de contraintes du terrain reprise de l'étude (calcul, 5 ter, 7 ter, document) | (ce commit) |
+| 1.69.0 | 2026-12-16 | Claude Code (cloud) | Avis de valeur : décote de contraintes du terrain reprise de l'étude (calcul, 5 ter, 7 ter, document) | 228c70a |
+| 1.70.0 | 2026-12-16 | Claude Code (cloud) | Avis de valeur : reprise complète de l'étude (parcelles, potentiel, risques, carte PPRN, cellules vides complétées), bouton d'annonce à coche, « Valeur vénale retenue » et « Fourchette multi-méthodes » repensées, abattement de contenance partagé | (ce commit) |
 
 ## État des branches au 2026-11-16
 
