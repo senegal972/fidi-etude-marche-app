@@ -178,3 +178,43 @@ test("document : 5 ter suit la rubrique 5, annonce la valeur après décote, et 
   // Sans prix du neuf : pas de comparatif dans le document.
   assert.ok(!AV.documentHTML(appartement()).includes("COÛT TOTAL</td>"));
 });
+
+// ── Décote de contraintes du terrain, reprise de l'étude de marché (1.69.0) ──
+const ETUDE = { perte_pct: 36, retire_m2: 400, surface: 1000, residuelPct: 10, partTerrainPct: 100, secteurs: ["Zone rouge"], autres: [{ nom: "Servitude de passage", pct: 5 }], avant: { med: 200000 }, med: 128000 };
+
+test("contraintes : sans étude ni saisie, rien ne change", () => {
+  const d = appartement();
+  assert.equal(AV._contraintes(d).pct, 0);
+  assert.equal(AV._synthese(d).dContr, 0);
+  assert.equal(AV._contraintesTexte(d), "");
+});
+
+test("contraintes : la décote de l'étude est reprise, 5 ter, 7 ter et valeur retenue restent d'accord", () => {
+  const sans = appartement(), avec = appartement((d) => { d.cadastre.contraintesEtude = ETUDE; });
+  const F0 = AV._synthese(sans), F = AV._synthese(avec), c0 = AV._compute(sans), c = AV._compute(avec);
+  assert.equal(F.dContr, 36);
+  assert.equal(c.centralContr, Math.round(c.centralEtat * 0.64));
+  assert.equal(c.centralEtat, c0.centralEtat, "la décote d'état n'est pas touchée");
+  assert.ok(Math.abs(F.net.synthese.central - F0.net.synthese.central * 0.64) <= 1000, "la synthèse baisse de 36 %");
+  assert.equal(F.coherent, true, "la synthèse après décotes reste dans la fourchette retenue");
+  assert.equal(AV._strategie(avec).objectif, F.net.synthese.central);
+  const t = AV._contraintesTexte(avec);
+  assert.match(t, /reprise de l'étude/); assert.match(t, /400 m² sur 1\s?000 m²/); assert.match(t, /Zone rouge/); assert.match(t, /Servitude de passage/); assert.match(t, /sans barème officiel/);
+});
+
+test("contraintes : une saisie prime sur l'étude, 0 l'annule", () => {
+  const saisie = appartement((d) => { d.cadastre.contraintesEtude = ETUDE; d.calcul.decoteContraintes = "20"; });
+  assert.equal(AV._synthese(saisie).dContr, 20);
+  assert.match(AV._contraintesTexte(saisie), /retenait −36 % ; l'avis retient −20 %/);
+  const zero = appartement((d) => { d.cadastre.contraintesEtude = ETUDE; d.calcul.decoteContraintes = 0; });
+  assert.equal(AV._synthese(zero).dContr, 0);
+  assert.equal(AV._synthese(zero).net.synthese.central, AV._synthese(appartement()).net.synthese.central);
+  const seul = appartement((d) => { d.calcul.decoteContraintes = 500; });
+  assert.equal(AV._contraintes(seul).pct, 95, "plafonnée");
+  assert.match(AV._contraintesTexte(appartement((d) => { d.calcul.decoteContraintes = 12; })), /fixée par l'auteur de l'avis/);
+});
+
+test("contraintes : ancien avis sans le champ (ni calcul.decoteContraintes ni relevé) → aucune décote, aucune erreur", () => {
+  const d = appartement((x) => { delete x.calcul.decoteContraintes; delete x.cadastre.contraintesEtude; });
+  assert.equal(AV._synthese(d).dContr, 0);
+});

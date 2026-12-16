@@ -226,7 +226,7 @@
         moyenneBas: '', moyenneMoyen: '', moyenneHaut: '', evol12m: '', evol3m: '', commentaire: ''
       },
       loyers: [{ type: '', surface: '', loyer: '', secteur: '' }],
-      calcul: { tauxCapi: 6.5, decoteOccupation: 10, decoteEtat: '', valeurOccupeeBasseManuel: '', valeurOccupeeHauteManuel: '' },
+      calcul: { tauxCapi: 6.5, decoteOccupation: 10, decoteEtat: '', decoteContraintes: '', valeurOccupeeBasseManuel: '', valeurOccupeeHauteManuel: '' },
       etat: {
         composants: { structure: 0, toiture: 0, facades: 0, electricite: 0, plomberie: 0, cuisinesdb: 0, revetements: 0, chauffage: 0 },
         entretienPct: 0, // terrain : décote d'entretien / remise en état (nettoyage, débroussaillage)
@@ -858,6 +858,9 @@
     // Référence de l'étude de marché dont l'avis est tiré (traçabilité entre les deux documents).
     try { var refEt = typeof window.currentEtudeRef === 'function' ? window.currentEtudeRef() : (typeof currentEtudeRef === 'function' ? currentEtudeRef() : ''); if (refEt) { d.metadata = d.metadata || {}; d.metadata.refEtude = String(refEt); } } catch (e) {}
 
+    // Impact des contraintes sur la valeur retenu par l'étude (contraintes-valeur.js) : repris à chaque ouverture, il suit l'étude.
+    try { d.cadastre = d.cadastre || {}; var ce = (fidi.estimation || {}).contraintes; d.cadastre.contraintesEtude = ce && num(ce.perte_pct) > 0 ? JSON.parse(JSON.stringify(ce)) : null; } catch (e) {}
+
     // Fiche descriptive du bien de l'étude (« Valoriser le bien », valorisation.js) : reprise à chaque ouverture ; elle complète
     // les champs de l'avis restés vides (pièces, terrasse, surface) sans jamais remplacer une saisie.
     try {
@@ -1222,6 +1225,27 @@
       + num(po.surfJardin) * num(po.coefJardin);
   }
 
+  // Contraintes du terrain (zones de risque retirées du potentiel constructible, servitudes…) : décote reprise de l'étude de marché
+  // (`estimation.contraintes`, contraintes-valeur.js) tant que le champ « Décote de contraintes » est vide ; une saisie prime, 0 l'annule.
+  function contraintesAvis(data) {
+    var c = (data && data.calcul) || {}, e = (data && data.cadastre && data.cadastre.contraintesEtude) || null;
+    var saisie = c.decoteContraintes !== '' && c.decoteContraintes != null;
+    var pct = saisie ? num(c.decoteContraintes) : (e ? num(e.perte_pct) : 0);
+    pct = Math.max(0, Math.min(95, Math.round(pct * 10) / 10));
+    return { pct: pct, saisie: saisie, etude: e };
+  }
+  // Phrase de détail (écran et document) : d'où vient la décote de contraintes.
+  function contraintesTexte(data) {
+    var K = contraintesAvis(data), e = K.etude, t = [];
+    if (!(K.pct > 0)) return '';
+    var p = function (x) { return String(Math.round(num(x) * 10) / 10).replace('.', ',') + ' %'; };
+    if (e && num(e.retire_m2) > 0) t.push('environ ' + fmt(Math.round(num(e.retire_m2))) + ' m² sur ' + fmt(Math.round(num(e.surface))) + ' m² retirés du potentiel constructible' +
+      ((e.secteurs || []).length ? ' (' + e.secteurs.join(', ') + ')' : '') + ', la partie non constructible gardant ' + p(e.residuelPct) + ' de sa valeur' + (num(e.partTerrainPct) < 100 ? ', le terrain comptant pour ' + p(e.partTerrainPct) + ' de la valeur du bien' : ''));
+    if (e) (e.autres || []).forEach(function (a) { if (a && a.nom) t.push(a.nom + ' (−' + p(a.pct) + ')'); });
+    var origine = e ? (K.saisie && Math.abs(K.pct - num(e.perte_pct)) > 0.05 ? 'L\'étude de marché retenait −' + p(e.perte_pct) + ' ; l\'avis retient −' + p(K.pct) + '. ' : 'Décote reprise de l\'étude de marché. ') : 'Décote fixée par l\'auteur de l\'avis. ';
+    return origine + (t.length ? 'Détail : ' + t.join(' ; ') + '. ' : '') + 'Pourcentage indicatif, sans barème officiel, à confirmer par des ventes comparables.';
+  }
+
   function compute(data) {
     var b = data.bien, m = data.marche, c = data.calcul, M = data.methodes || {};
     var s = num(b.surfaceCarrez), p = num(b.prixVente), loyer = num(b.loyer);
@@ -1269,7 +1293,9 @@
     // Valeur retenue (fourchette) — pondérée, décote d'état puis d'occupation, override manuel conservé
     var central = valPonderee || vlMoy;
     var centralEtat = Math.round(central * (1 - decoteEtat / 100));
-    var centralFinal = occ ? centralEtat * (1 - decote / 100) : centralEtat;
+    var decoteContr = contraintesAvis(data).pct;
+    var centralContr = Math.round(centralEtat * (1 - decoteContr / 100));
+    var centralFinal = occ ? centralContr * (1 - decote / 100) : centralContr;
     var autoBas = Math.round(centralFinal * 0.95 / 1000) * 1000;
     var autoHaut = Math.round(centralFinal * 1.05 / 1000) * 1000;
     var voccBas = c.valeurOccupeeBasseManuel ? num(c.valeurOccupeeBasseManuel) : autoBas;
@@ -1281,7 +1307,7 @@
       acmM2: acm, acmMedian: stats.median, acmMean: stats.mean, acmCount: stats.count,
       surfacePond: sPond, valComparaison: valComparaison, valSurfPond: valSurfPond, valCout: valCout,
       methodes: methodes, valPonderee: valPonderee,
-      vetuste: vetuste, decoteEtat: decoteEtat, centralEtat: centralEtat,
+      vetuste: vetuste, decoteEtat: decoteEtat, centralEtat: centralEtat, decoteContr: decoteContr, centralContr: centralContr,
       voccBas: voccBas, voccHaut: voccHaut
     };
   }
@@ -1807,6 +1833,9 @@
           '<div class="av-field"><label>Niveau d\'entretien → décote de remise en état</label>' + entSel + '</div>' +
           '<div class="av-tip small">La décote couvre le coût de remise en état avant valorisation (débroussaillage, évacuation de dépôts, nettoyage).</div></div>' +
           '<div class="av-box"><div class="av-box-title">Risques &amp; contraintes (repris de l\'étude)</div><div class="small">' + esc(risq) + '</div></div>' +
+          (function () { var K = contraintesAvis(state.data), e = K.etude; return '<div class="av-box"><div class="av-box-title">Contraintes du terrain — décote sur la valeur</div>' +
+          fld('Décote de contraintes (%)', 'calcul.decoteContraintes', { type: 'number', tip: e ? 'Vide = celle de l\'étude de marché (−' + String(e.perte_pct).replace('.', ',') + ' %). 0 = aucune.' : 'Zones de risque non constructibles, servitudes… Vide = aucune (l\'étude n\'en retient pas).' }) +
+          '<div class="av-tip small">' + (K.pct > 0 ? esc(contraintesTexte(state.data)) : (e ? 'Décote de l\'étude annulée dans cet avis.' : 'L\'étude de marché ne retient aucune décote de contraintes. Elle se règle dans l\'étude (« Estimation vénale » → impact des contraintes) et se reprend ici à l\'ouverture de l\'avis.')) + '</div></div>'; })() +
           '<div class="av-grid-2">' +
           fld("Décote d'état appliquée (%)", 'calcul.decoteEtat', { type: 'number', tip: "Vide = égale à la décote d'entretien ci-dessus" }) +
           fld('Décote manuelle (%)', 'etat.vetusteManuel', { type: 'number', tip: "Vide = décote d'entretien de la parcelle" }) +
@@ -1839,6 +1868,9 @@
         fld("Décote d'état appliquée (%)", 'calcul.decoteEtat', { type: 'number', tip: 'Vide = égale à la vétusté globale' }) +
         '</div>' +
         '<div class="av-result"><div class="av-r-row hl"><span>Vétusté globale calculée</span><span data-vet-global>—</span></div></div>' +
+        (function () { var K = contraintesAvis(state.data), e = K.etude; return '<div class="av-box"><div class="av-box-title">Contraintes du terrain — décote sur la valeur</div>' +
+          fld('Décote de contraintes (%)', 'calcul.decoteContraintes', { type: 'number', tip: e ? 'Vide = celle de l\'étude de marché (−' + String(e.perte_pct).replace('.', ',') + ' %). 0 = aucune.' : 'Zones de risque non constructibles, servitudes… Vide = aucune (l\'étude n\'en retient pas).' }) +
+          '<div class="av-tip small">' + (K.pct > 0 ? esc(contraintesTexte(state.data)) : (e ? 'Décote de l\'étude annulée dans cet avis.' : 'L\'étude de marché ne retient aucune décote de contraintes. Elle se règle dans l\'étude (« Estimation vénale » → impact des contraintes) et se reprend ici à l\'ouverture de l\'avis.')) + '</div></div>'; })() +
         fld('Commentaire sur l\'état', 'etat.commentaire', { type: 'textarea', rows: 2 });
     }
     if (id === 'localisation') {
@@ -2538,7 +2570,8 @@
       rows +
       rr('Valeur pondérée (hors décote)', fmtE(c.valPonderee), true) +
       (c.decoteEtat > 0 ? rr("Décote d'état / vétusté (-" + c.decoteEtat + '%)', fmtE(c.centralEtat)) : '') +
-      (occ ? rr("Après décote d'occupation (-" + d.calcul.decoteOccupation + '%)', fmtE(Math.round(c.centralEtat * (1 - num(d.calcul.decoteOccupation) / 100)))) : '') +
+      (c.decoteContr > 0 ? rr('Décote de contraintes du terrain (-' + String(c.decoteContr).replace('.', ',') + '%)', fmtE(c.centralContr)) : '') +
+      (occ ? rr("Après décote d'occupation (-" + d.calcul.decoteOccupation + '%)', fmtE(Math.round(c.centralContr * (1 - num(d.calcul.decoteOccupation) / 100)))) : '') +
       rr('Valeur retenue (fourchette)', fmtE(c.voccBas) + ' – ' + fmtE(c.voccHaut), true) +
       '</div>';
   }
@@ -3632,7 +3665,7 @@
     var prixPresentation = SC.prixPres;
     var objectif = central;   // objectif de signature
     var cPres = SC.cPres, cObj = SC.cObj;
-    var decotesTxt = [FS.dEtat > 0 ? 'état −' + FS.dEtat + ' %' : '', FS.dOcc > 0 ? 'occupation −' + FS.dOcc + ' %' : ''].filter(Boolean).join(', ');
+    var decotesTxt = [FS.dEtat > 0 ? 'état −' + FS.dEtat + ' %' : '', FS.dContr > 0 ? 'contraintes du terrain −' + String(FS.dContr).replace('.', ',') + ' %' : '', FS.dOcc > 0 ? 'occupation −' + FS.dOcc + ' %' : ''].filter(Boolean).join(', ');
     var KC = comparatifAncienNeuf(d, SC);
     function row(lbl, a, c, strong) {
       return '<tr' + (strong ? ' style="font-weight:800;border-top:2px solid #ccc;"' : '') + '><td>' + esc(lbl) + '</td>' +
@@ -3775,7 +3808,8 @@
     var occ = (data.bien || {}).statut === 'occupe';
     var dEtat = Math.max(0, Math.min(100, num(c.decoteEtat)));
     var dOcc = occ ? Math.max(0, Math.min(100, num((data.calcul || {}).decoteOccupation))) : 0;
-    var fEtat = 1 - dEtat / 100, f = fEtat * (1 - dOcc / 100);
+    var dContr = Math.max(0, Math.min(100, num(c.decoteContr)));
+    var fEtat = (1 - dEtat / 100) * (1 - dContr / 100), f = fEtat * (1 - dOcc / 100); // état et contraintes pèsent sur le bien lui-même, l'occupation sur sa vente
     var net = brut;
     if (f !== 1) {
       var inp2 = Object.assign({}, inp, { comparaison: { bas: inp.comparaison.bas * f, central: inp.comparaison.central * f, haut: inp.comparaison.haut * f } });
@@ -3785,7 +3819,7 @@
     var rb = num(c.voccBas), rh = num(c.voccHaut);
     var retenue = { bas: rb, haut: rh, central: (rb > 0 && rh > 0) ? Math.round((rb + rh) / 2000) * 1000 : 0 };
     var cen = net.synthese.central;
-    return { inp: inp, brut: brut, net: net, calc: c, occ: occ, dEtat: dEtat, dOcc: dOcc, retenue: retenue,
+    return { inp: inp, brut: brut, net: net, calc: c, occ: occ, dEtat: dEtat, dContr: dContr, dOcc: dOcc, retenue: retenue,
       // La synthèse après décotes tombe-t-elle dans la fourchette retenue par l'avis ?
       coherent: !(retenue.central > 0 && cen > 0) || (cen >= rb * 0.98 && cen <= rh * 1.02),
       ecartPct: (retenue.central > 0 && cen > 0) ? (cen - retenue.central) / retenue.central * 100 : 0 };
@@ -4056,8 +4090,9 @@
     return '<div class="av-result"><div class="av-box-title">Des méthodes à la valeur de l\'avis</div>' +
       l('Synthèse des méthodes, avant décote', fmtE(b0.central)) +
       (F.dEtat > 0 ? l('Décote d\'état / vétusté', '−' + F.dEtat + ' %') : '') +
+      (F.dContr > 0 ? l('Décote de contraintes du terrain', '−' + String(F.dContr).replace('.', ',') + ' %') : '') +
       (F.dOcc > 0 ? l('Décote d\'occupation', '−' + F.dOcc + ' %') : '') +
-      (F.dEtat > 0 || F.dOcc > 0 ? '' : l('Décote', 'aucune')) +
+      (F.dEtat > 0 || F.dContr > 0 || F.dOcc > 0 ? '' : l('Décote', 'aucune')) +
       l('Valeur après décotes (bas / central / haut)', fmtE(n.bas) + ' / ' + fmtE(n.central) + ' / ' + fmtE(n.haut), true) +
       l('Valeur retenue par l\'avis (rubrique « Valeur vénale retenue »)', fmtE(F.retenue.bas) + ' – ' + fmtE(F.retenue.haut), true) +
       (F.coherent ? '<div class="small text-muted mt-1">Les deux lectures concordent. La stratégie de prix part de la valeur après décotes.</div>'
@@ -5682,7 +5717,7 @@
         '<div style="font-size:13pt;font-weight:800;color:' + BLEU + ';">' + val + '</div>' +
         (sous ? '<div style="font-size:7.5pt;color:#5c6470;">' + esc(sous) + '</div>' : '') + '</td>';
     }
-    var decotes = [F.dEtat > 0 ? 'état −' + F.dEtat + ' %' : '', F.dOcc > 0 ? 'occupation −' + F.dOcc + ' %' : ''].filter(Boolean).join(', ');
+    var decotes = [F.dEtat > 0 ? 'état −' + F.dEtat + ' %' : '', F.dContr > 0 ? 'contraintes du terrain −' + String(F.dContr).replace('.', ',') + ' %' : '', F.dOcc > 0 ? 'occupation −' + F.dOcc + ' %' : ''].filter(Boolean).join(', ');
     var html = '<h1>5 ter. Contrôle de la valeur par plusieurs méthodes</h1>';
     html += '<p>Cette rubrique recoupe la valeur du bien par plusieurs méthodes. Les méthodes donnent une valeur pour un bien <b>en état courant et libre</b>. La valeur de l\'avis tient ensuite compte de l\'état du bien' + (F.occ ? ' et de son occupation' : '') + '.</p>';
     html += '<table style="margin-bottom:8pt;"><tr>' +
@@ -5733,6 +5768,7 @@
     html += '<h2>Des méthodes à la valeur de l\'avis</h2><table><tbody>' +
       '<tr><td class="lbl">Synthèse des méthodes, avant décote</td><td class="center">' + fmtE(syn.central) + '</td></tr>' +
       (F.dEtat > 0 ? '<tr><td class="lbl">Décote d\'état / vétusté</td><td class="center">−' + F.dEtat + ' %</td></tr>' : '') +
+      (F.dContr > 0 ? '<tr><td class="lbl">Décote de contraintes du terrain</td><td class="center">−' + String(F.dContr).replace('.', ',') + ' %</td></tr>' : '') +
       (F.dOcc > 0 ? '<tr><td class="lbl">Décote d\'occupation locative</td><td class="center">−' + F.dOcc + ' %</td></tr>' : '') +
       (decotes ? '' : '<tr><td class="lbl">Décote</td><td class="center">aucune</td></tr>') +
       '<tr class="gold-row"><td>VALEUR APRÈS DÉCOTES — bas / central / haut</td><td class="center">' + fmtE(fin.bas) + ' / ' + fmtE(fin.central) + ' / ' + fmtE(fin.haut) + '</td></tr>' +
@@ -5759,7 +5795,7 @@
     if (!(syn.central > 0)) return '';
     var terr = SC.terr, honoPct = SC.honoPct, marge = SC.marge;
     var prixPres = SC.prixPres, cPres = SC.cPres, cObj = SC.cObj;
-    var decotesDoc = [F.dEtat > 0 ? 'état −' + F.dEtat + ' %' : '', F.dOcc > 0 ? 'occupation −' + F.dOcc + ' %' : ''].filter(Boolean).join(', ');
+    var decotesDoc = [F.dEtat > 0 ? 'état −' + F.dEtat + ' %' : '', F.dContr > 0 ? 'contraintes du terrain −' + String(F.dContr).replace('.', ',') + ' %' : '', F.dOcc > 0 ? 'occupation −' + F.dOcc + ' %' : ''].filter(Boolean).join(', ');
     function crow(lbl, a, c, strong) {
       return '<tr' + (strong ? ' class="gold-row"' : '') + '><td' + (strong ? '' : ' class="lbl"') + '>' + esc(lbl) + '</td>' +
         '<td class="center">' + fmtE(a) + '</td><td class="center">' + fmtE(c) + '</td></tr>';
@@ -6203,7 +6239,8 @@
         }).join('') +
         '<tr style="background:#eaf0f8;"><td class="bold">Valeur pondérée (hors décote)</td><td class="center bold" colspan="3">' + fmtE(calc.valPonderee) + '</td></tr>' +
         (calc.decoteEtat > 0 ? '<tr><td>Décote d\'état / vétusté (-' + calc.decoteEtat + ' %)</td><td class="center" colspan="3">' + fmtE(calc.centralEtat) + '</td></tr>' : '') +
-        (occ ? '<tr><td>Décote pour occupation locative (-' + data.calcul.decoteOccupation + ' %)</td><td class="center" colspan="3">' + fmtE(Math.round(calc.centralEtat * (1 - num(data.calcul.decoteOccupation) / 100))) + '</td></tr>' : '') +
+        (calc.decoteContr > 0 ? '<tr><td>Décote de contraintes du terrain (-' + String(calc.decoteContr).replace('.', ',') + ' %)<br><span style="font-size:7.5pt;color:#5c6470;">' + esc(contraintesTexte(data)) + '</span></td><td class="center" colspan="3">' + fmtE(calc.centralContr) + '</td></tr>' : '') +
+        (occ ? '<tr><td>Décote pour occupation locative (-' + data.calcul.decoteOccupation + ' %)</td><td class="center" colspan="3">' + fmtE(Math.round(calc.centralContr * (1 - num(data.calcul.decoteOccupation) / 100))) + '</td></tr>' : '') +
         '<tr class="gold-row"><td>VALEUR VÉNALE ' + (occ ? "EN L'ÉTAT OCCUPÉ" : 'BIEN LIBRE') + ' – fourchette retenue</td><td class="center" colspan="3">' + fmtE(calc.voccBas) + ' – ' + fmtE(calc.voccHaut) + '</td></tr></table>';
 
       if (b.prixVente) {
@@ -6776,7 +6813,7 @@
 
   window.AvisValeur = { open: open, openLibrary: openLibrary, listAvis: avisList, cloud: doCloud, cloudOpen: cloudOpen, cloudDelete: cloudDelete, histRestore: histRestore, partager: doPartager, facturer: doFacturer, _compute: compute, _prefill: buildPrefillFromEtude,
     // Pour les tests (tests/avis-synthese.test.mjs)
-    _defaut: function () { return ensureExpertBlock(defaultData()); }, _synthese: syntheseFinale, _strategie: strategieCalc,
+    _defaut: function () { return ensureExpertBlock(defaultData()); }, _donnees: function () { return state.data; }, _synthese: syntheseFinale, _contraintes: contraintesAvis, _contraintesTexte: contraintesTexte, _strategie: strategieCalc,
     _comparatif: comparatifAncienNeuf, _lecture: lectureComparables, _remarques: remarquesComparables,
     _veilleLiens: veilleLiens, _veilleVersComparable: veilleVersComparable,
     // Pour avis-dossiers.js (fenêtre « Mes avis & versions »)

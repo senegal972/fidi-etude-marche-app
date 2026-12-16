@@ -18,7 +18,7 @@ vérifier en production qu'elle répond 401 sans session.
   **Rétro-compatible** : un corps minimal ne provoque pas d'erreur. Logique pure dans `_avis_calcul.mjs`
   (miroir navigateur : `window.FidiAvisCalcV2` dans `avis-valeur.js`).
   **Décotes** : le moteur donne la valeur d'un bien en état courant et libre. Dans le navigateur, `syntheseFinale(data)`
-  applique la décote d'état et d'occupation de la rubrique « Valeur vénale retenue » (sur la comparaison ; « Sol + construction »
+  applique la décote d'état, de contraintes du terrain et d'occupation de la rubrique « Valeur vénale retenue » (sur la comparaison ; « Sol + construction »
   porte déjà sa vétusté) : 5 ter, 7 ter et la valeur retenue donnent ainsi le même montant. Toute sortie de prix
   (objectif, présentation, comparatif ancien / neuf) passe par `strategieCalc(data)`, jamais par la synthèse brute.
   L'API `/api/avis-de-valeur` n'applique pas ces décotes. **Neuf / ancien** : `segmentComparable(cp)` ; un comparable de
@@ -209,7 +209,12 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
 - Écran : `#contraintesPanel` (avant / après / moins-value, lignes libres), `#ctrAppliedTag`. Données : `estimation.contraintes` (`avant`, `med`,
   `perte_eur`, `perte_pct`, …) et réglages `__fidiData.contraintes_valeur`, conservés dans le JSON « Fiche du bien » (`notion-save`,
   `_etude_fields`) ; `restaurer()` à la réouverture (appelé en fin de `renderResults`), `reinitialiser()` à une nouvelle analyse.
-  Rapport A4 : `htmlRapport(d)` après la valorisation. **L'avis de valeur ne reprend pas cette déduction.**
+  Rapport A4 : `htmlRapport(d)` après la valorisation.
+- **Avis de valeur** (1.69.0) : `injectEtudeGeoCadastre` copie `estimation.contraintes` dans `cadastre.contraintesEtude` à chaque ouverture (`null` si
+  l'étude n'en retient pas). `contraintesAvis(data)` → `{ pct, saisie, etude }` : champ `calcul.decoteContraintes` vide = `perte_pct` de l'étude, une
+  saisie prime, 0 annule (plafond 95). `compute()` : `decoteContr`, `centralContr` (après l'état, avant l'occupation) ; `syntheseFinale()` : `dContr`,
+  appliqué comme l'état (comparaison et charge foncière) — 5 ter, 7 ter et valeur retenue restent d'accord. Détail écrit par `contraintesTexte()`
+  (écran, rubrique « État », et document). L'avis garde ses propres méthodes : seul le pourcentage est repris, jamais le montant de l'étude.
 - **Valeur d'un terrain = total des parcelles.** `calcTerrainCustom` / `syncEstimationBlue` reportent la valeur dans la carte quand aucune surface
   n'est saisie (`__estTerrainAuto`), et la recalculent quand le total change (`__estTerrainCle` ; avant la 1.68.0 elle restait celle de la première
   parcelle). Surface saisie ≠ cadastre : `#estEcartSurface` + `estRetenirCadastre()`. `renderEstCards` (tuiles seules, `fidiMajTuiles`) : la tuile du
