@@ -334,7 +334,7 @@
     res.pleineTerre_m2 = ptPct > 0 && p.pleineTerrePct !== '' && p.pleineTerrePct != null ? surface * Math.min(100, ptPct) / 100 : null;
     const parLogt = p.placesLogt === '' || p.placesLogt == null || !(Number(p.placesLogt) >= 0) ? PLACES_LOGT : Number(p.placesLogt);
     const logtsBati = Math.max(1, Math.round(Number(p.logtsBati) || 1));
-    const places = (n) => Math.ceil(n * logtsBati * parLogt - 1e-9);
+    const places = (n) => Math.max(0, Math.ceil(n * logtsBati * parLogt - 1e-9));
     res.placesLogt = parLogt; res.logtsBati = logtsBati;
 
     // Bâtiments implantables : placement glouton, dans les deux orientations, plafonné à l'emprise.
@@ -1024,7 +1024,7 @@
       return [
         ['Surface du terrain', m2(res.surface)],
       ].concat(res.retire_m2 > 0.5 ? [
-        ['Secteurs retirés (construction non autorisée)', '<span style="color:#b42318;">− ' + m2(res.retire_m2) + '</span>'],
+        ['Secteurs retirés (zones de risque, zones non constructibles)', '<span style="color:#b42318;">− ' + m2(res.retire_m2) + '</span>'],
         ['<b>Terrain restant à la construction</b>', '<b>' + m2(res.restant_m2) + '</b>'],
       ] : []).concat([
         ['Zone restant après reculs', m2(res.constructible_m2)],
@@ -1153,7 +1153,7 @@
           '<td class="text-end" style="white-space:nowrap;">environ ' + m2(x.m2) + pc(x.m2) + '</td>' +
           '<td class="text-center"><input type="checkbox" class="form-check-input impl-secteur" data-secteur="' + esc(x.cle) + '"' + (x.retire ? ' checked' : '') + ' aria-label="Retirer ' + esc(x.nom) + ' du potentiel constructible"><span class="impl-secteur-etat" style="display:none;">' + (x.retire ? 'oui' : 'non') + '</span></td></tr>').join('') +
         '</tbody></table>' +
-        '<div class="text-muted mb-2" style="font-size:.7rem;">Un secteur coché est ôté du terrain : l\'emprise et la surface de plancher sont calculées sur ce qui reste. Un secteur non coché reste constructible aux conditions indiquées ; cochez-le pour mesurer le potentiel sans lui.</div>';
+        '<div class="text-muted mb-2" style="font-size:.7rem;">Un secteur coché est ôté du terrain : les reculs, l\'emprise et la surface de plancher du PLU sont appliqués à ce qui reste. Les zones rouge, violette et orange du PPRN sont retirées d\'office (orange : construction soumise à une étude de risque ou à un aménagement préalable, donc non acquise) ; décochez pour mesurer le potentiel si ce préalable est levé.</div>';
     }
     // État de la lecture des zones de risque : ce qui a été pris en compte, et ce qui ne l'a pas été.
     function alertesSecteurs() {

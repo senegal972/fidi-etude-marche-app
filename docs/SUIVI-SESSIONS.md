@@ -72,7 +72,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.64.2 | 2026-12-11 | Claude Code (cloud) | Fiche de compte vue par un délégué : bloc d'encaissement masqué | `45caa00` |
 | 1.65.0 | 2026-12-11 | Claude Code (cloud) | Zonages réglementaires outre-mer : forêt publique, 50 pas, archéologie, zone agricole (971, 972, 973, 978) | `3ac14ca` |
 | 1.66.0 | 2026-12-15 | Claude Code (cloud) | Carte interactive des aléas (PPRN Martinique, calques comme la carte de l'étude) ; zonages contrôlés sur toutes les parcelles du terrain | `a2be36f` |
-| 1.67.0 | 2026-12-15 | Claude Code (cloud) | Potentiel constructible : zones du PPRN et zones A / N retirées, terrain restant, bouton d'implantation, références cadastrales et parcelles voisines ; carte des aléas hors Martinique (Géorisques) | (ce commit) |
+| 1.67.0 | 2026-12-15 | Claude Code (cloud) | Potentiel constructible : zones du PPRN et zones A / N retirées, terrain restant, bouton d'implantation, références cadastrales et parcelles voisines ; carte des aléas hors Martinique (Géorisques) | `0d94b66` |
+| 1.67.1 | 2026-12-16 | Claude Code (cloud) | Potentiel constructible : zones orange du PPRN retirées d'office (demande de l'utilisateur) | (ce commit) |
 
 ## État des branches au 2026-11-16
 

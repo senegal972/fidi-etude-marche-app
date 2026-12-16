@@ -200,8 +200,8 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
 - Contours du zonage réglementaire du PPRN de Martinique par le **WFS** de `mapserv.pprn972.fr` (couche `zone_reglementaire`, appel direct,
   CORS ouvert). Le service ne rend **aucun attribut** et seulement de l'UTM 20 : une requête par code (`urlPprn`, filtre `ZonageRegl` +
   emprise), réponse GML lue par `lireGml` (**`null` = service en défaut, `[]` = aucun contour — ne jamais confondre**), ramenée en degrés par
-  `utmVersGeo`. `CODES_PPRN` : libellés officiels du service ; `3` (rouge) et `4` (violet) = `retire`, `2 / 55 / 88 / 77 / 99` (orange) =
-  `conditions`, `1` (jaune) et `22` (gris) = `prescriptions`. `pprn(geoms)` → `{ etat, secteurs, manquants }`, une nouvelle tentative par
+  `utmVersGeo`. `CODES_PPRN` : libellés officiels du service ; `3` (rouge), `4` (violet) et — depuis la 1.67.1, à la demande de l'utilisateur —
+  `2 / 55 / 88 / 77 / 99` (orange, `sousConditions:true`) = `retire` ; `1` (jaune) et `22` (gris) = `prescriptions`, gardés. `pprn(geoms)` → `{ etat, secteurs, manquants }`, une nouvelle tentative par
   code, résultat gardé en mémoire s'il est complet. Hors Martinique : `etat:'hors'` (aucun zonage de PPR publié à l'échelle nationale).
   Tests : `tests/secteurs.test.mjs`.
 

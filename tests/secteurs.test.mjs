@@ -35,10 +35,11 @@ test("lecture du GML : polygones avec trous ; une erreur du service n'est jamais
   assert.equal(S.lireGml("", 20), null);
 });
 
-test("codes du PPRN : rouge et violet retirés d'office, les autres gardés ; requête filtrée par code", () => {
+test("codes du PPRN : rouge, violet et orange retirés d'office, jaune et gris gardés ; requête filtrée par code", () => {
   const effet = Object.fromEntries(S.CODES_PPRN.map((c) => [c.code, c.effet]));
-  assert.equal(effet["3"], "retire"); assert.equal(effet["4"], "retire");
-  for (const c of ["1", "2", "22", "55", "77", "88", "99"]) assert.notEqual(effet[c], "retire");
+  for (const c of ["3", "4", "2", "55", "77", "88", "99"]) assert.equal(effet[c], "retire", c);
+  for (const c of ["1", "22"]) assert.notEqual(effet[c], "retire", c);
+  assert.ok(S.CODES_PPRN.filter((c) => c.sousConditions).every((c) => /orange/.test(c.nom)));
   const u = decodeURIComponent(S.urlPprn("3", [717900, 1607000, 718700, 1607500]));
   assert.match(u, /SERVICE=WFS/); assert.match(u, /<Literal>3<\/Literal>/); assert.match(u, /717900\.0,1607000\.0 718700\.0,1607500\.0/);
   assert.equal(S.enMartinique(S.emprise([terrain])), true);

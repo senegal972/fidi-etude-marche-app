@@ -11,16 +11,18 @@
   'use strict';
 
   var SERVICE = 'https://mapserv.pprn972.fr/mapserv?map=/var/www/pprn/mapfile/pprn.map';
-  // Libellés officiels du service (GetStyles de la couche zone_reglementaire). « retire » = construction non autorisée :
-  // secteur ôté d'office du potentiel. « conditions » = construction soumise à un préalable : gardé, signalé, retirable à l'écran.
+  // Libellés officiels du service (GetStyles de la couche zone_reglementaire). « retire » = secteur ôté d'office du potentiel :
+  // zones rouge et violette (construction non autorisée) et zones orange (construction soumise à un préalable — étude de risque,
+  // aménagement global — donc non acquise : « sousConditions », à remettre à la main dans le potentiel si le préalable est levé).
+  // Zones jaune et grise : gardées, signalées.
   var CODES_PPRN = [
     { code: '4', nom: 'Zone violette', regle: 'Pas de construction autorisée, avec possibilité d\'expropriation', effet: 'retire', couleur: '#c90cc6' },
     { code: '3', nom: 'Zone rouge', regle: 'Pas de construction autorisée, sauf exceptions précisées au règlement', effet: 'retire', couleur: '#e03131' },
-    { code: '2', nom: 'Zone orange', regle: 'Prescriptions et réalisation d\'un aménagement global', effet: 'conditions', couleur: '#f08c00' },
-    { code: '55', nom: 'Zone orange (étude de risque)', regle: 'Prescriptions et réalisation d\'une étude de risque', effet: 'conditions', couleur: '#f08c00' },
-    { code: '88', nom: 'Zone orange (aménagements interdits)', regle: 'Prescriptions et interdiction de certains aménagements', effet: 'conditions', couleur: '#f08c00' },
-    { code: '77', nom: 'Zone orange (après aménagement global)', regle: 'Prescriptions spécifiques suite à aménagement global', effet: 'conditions', couleur: '#f08c00' },
-    { code: '99', nom: 'Zone orange (après aménagement global)', regle: 'Prescriptions spécifiques suite à aménagement global', effet: 'conditions', couleur: '#f08c00' },
+    { code: '2', nom: 'Zone orange', regle: 'Prescriptions et réalisation d\'un aménagement global', effet: 'retire', sousConditions: true, couleur: '#f08c00' },
+    { code: '55', nom: 'Zone orange (étude de risque)', regle: 'Prescriptions et réalisation d\'une étude de risque', effet: 'retire', sousConditions: true, couleur: '#f08c00' },
+    { code: '88', nom: 'Zone orange (aménagements interdits)', regle: 'Prescriptions et interdiction de certains aménagements', effet: 'retire', sousConditions: true, couleur: '#f08c00' },
+    { code: '77', nom: 'Zone orange (après aménagement global)', regle: 'Prescriptions spécifiques suite à aménagement global', effet: 'retire', sousConditions: true, couleur: '#f08c00' },
+    { code: '99', nom: 'Zone orange (après aménagement global)', regle: 'Prescriptions spécifiques suite à aménagement global', effet: 'retire', sousConditions: true, couleur: '#f08c00' },
     { code: '1', nom: 'Zone jaune', regle: 'Application de prescriptions particulières', effet: 'prescriptions', couleur: '#e0b400' },
     { code: '22', nom: 'Zone grise', regle: 'Aléas non évalués', effet: 'prescriptions', couleur: '#868e96' }
   ];
@@ -102,7 +104,7 @@
         var c = CODES_PPRN[i];
         if (polys == null) { manquants.push(c.nom); return; }
         if (!polys.length) return;
-        secteurs.push({ cle: 'pprn-' + c.code, source: 'PPRN', nom: c.nom, regle: c.regle, effet: c.effet, couleur: c.couleur, geom: { type: 'MultiPolygon', coordinates: polys } });
+        secteurs.push({ cle: 'pprn-' + c.code, source: 'PPRN', nom: c.nom, regle: c.regle, effet: c.effet, sousConditions: !!c.sousConditions, couleur: c.couleur, geom: { type: 'MultiPolygon', coordinates: polys } });
       });
       var etat = manquants.length === CODES_PPRN.length ? 'echec' : (manquants.length ? 'partiel' : 'ok');
       if (etat !== 'ok') delete memoire[cle];
