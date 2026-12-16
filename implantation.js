@@ -1214,6 +1214,7 @@
       const resParcelles = multi ? parcs.map((p) => calculer([p])) : resGroupes;
       const total = resGroupes.length === 1 ? resGroupes[0] : agreger(resGroupes);
       window.__fidiImplantation = total;
+      try { document.dispatchEvent(new CustomEvent('fidi:implantation')); } catch (_) {} // l'estimation suit (contraintes-valeur.js)
 
       // Ligne « surface de plancher » du tableau de constructibilité : toujours l'ensemble du terrain.
       const cSdp = document.getElementById('cSdpVal');

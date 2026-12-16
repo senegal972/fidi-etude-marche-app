@@ -196,6 +196,25 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `p.voisines` (`preparerVoisines`, `apicarto.ign.fr/api/cadastre/parcelle` sur l'emprise élargie de 30 %, module affiché seulement) tracées
   en gris avec leur numéro. À l'impression (`htmlVue`), une case devient « oui » / « non ».
 
+### Impact des contraintes sur la valeur — `contraintes-valeur.js` / `.css` (`FidiContraintes`)
+- `calculer(avant, { surface, retire_m2, residuelPct, partTerrainPct, autres:[{ nom, pct }] })` (pur, testé) : **valeur × [1 − part du terrain × part retirée
+  × (1 − valeur résiduelle)] × (1 − Σ autres décotes)** sur les trois bornes. `RESIDUEL_DEFAUT` 10 %, `PART_TERRAIN_BATI` 30 % : **hypothèses, aucun
+  barème officiel**, modifiables à l'écran. Source du terrain retiré : `window.__fidiImplantation` (`surface`, `retire_m2`, `secteurs`) ;
+  `implantation.js` émet `fidi:implantation` à chaque recalcul, l'estimation suit. Terrain évalué au barème agricole / naturel
+  (`estimation.zonage_nature`) : aucun secteur déduit. Parcelle ajoutée sans contour : comptée dans la surface (`terrainTotalSurface`).
+- **Dernier ajustement de la chaîne** : état ou ruine → valorisation → contraintes. `suspendre()` remet la valeur sans contraintes à l'écran avant
+  qu'un autre ajustement la lise ; `reprendre()` recapture et réapplique. Appelés par `etatApply`, `ruineApply`, `valorisation.js`
+  (`contraintes('suspendre' | 'reprendre')`) et le report de la valeur du terrain. **Tout nouvel ajustement de l'estimation fait de même.**
+  D'office pour un terrain, sur décision (case `data-ctr="appliquer"`) pour un bien bâti.
+- Écran : `#contraintesPanel` (avant / après / moins-value, lignes libres), `#ctrAppliedTag`. Données : `estimation.contraintes` (`avant`, `med`,
+  `perte_eur`, `perte_pct`, …) et réglages `__fidiData.contraintes_valeur`, conservés dans le JSON « Fiche du bien » (`notion-save`,
+  `_etude_fields`) ; `restaurer()` à la réouverture (appelé en fin de `renderResults`), `reinitialiser()` à une nouvelle analyse.
+  Rapport A4 : `htmlRapport(d)` après la valorisation. **L'avis de valeur ne reprend pas cette déduction.**
+- **Valeur d'un terrain = total des parcelles.** `calcTerrainCustom` / `syncEstimationBlue` reportent la valeur dans la carte quand aucune surface
+  n'est saisie (`__estTerrainAuto`), et la recalculent quand le total change (`__estTerrainCle` ; avant la 1.68.0 elle restait celle de la première
+  parcelle). Surface saisie ≠ cadastre : `#estEcartSurface` + `estRetenirCadastre()`. `renderEstCards` (tuiles seules, `fidiMajTuiles`) : la tuile du
+  bien analysé affiche la valeur retenue de la carte (`__fidiData.estimation`). Tests : `tests/contraintes-valeur.test.mjs`.
+
 ### Secteurs du PPRN — `secteurs.js` (`FidiSecteurs`)
 - Contours du zonage réglementaire du PPRN de Martinique par le **WFS** de `mapserv.pprn972.fr` (couche `zone_reglementaire`, appel direct,
   CORS ouvert). Le service ne rend **aucun attribut** et seulement de l'UTM 20 : une requête par code (`urlPprn`, filtre `ZonageRegl` +

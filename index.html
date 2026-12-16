@@ -32,6 +32,7 @@
 <link href="/facture.css" rel="stylesheet"/>
 <link href="/etude-actions.css" rel="stylesheet"/>
 <link href="/valorisation.css" rel="stylesheet"/>
+<link href="/contraintes-valeur.css" rel="stylesheet"/>
 <link href="/mes-documents.css" rel="stylesheet"/>
 <link href="/assistance.css" rel="stylesheet"/>
 <link href="/zonages.css" rel="stylesheet"/>
@@ -1004,10 +1005,13 @@ body.map-fs-on{overflow:hidden;}
             <span id="ruineAppliedTag" class="ms-2 small fw-semibold" style="color:#ffd54f;"></span>
             <span id="etatAppliedTag" class="ms-2 small fw-semibold" style="color:#ffd54f;"></span>
             <span id="valoAppliedTag" class="ms-2 small fw-semibold" style="color:#ffd54f;"></span>
+            <span id="ctrAppliedTag" class="ms-2 small fw-semibold ctr-tag"></span>
           </div>
           <div id="ruinePanel" class="mt-2 d-none" style="clear:both;"></div>
           <div id="etatPanel" class="mt-2 d-none" style="clear:both;"></div>
           <div id="valoResume" class="valo-resume mt-2 d-none"></div>
+          <div id="estEcartSurface" class="ctr-ecart mt-2 d-none"></div>
+          <div id="contraintesPanel" class="ctr-panneau mt-2 d-none" data-flag="estimation"></div>
         </div>
       </div>
       <!-- Estimations par type : Maison / Appartement / Terrain -->
@@ -2728,6 +2732,8 @@ async function reopenEtude(ref, fourni){
     try { rehydrateTerrainParcelles(d); renderSearchParcelles(); } catch(e){}
     // Fiche descriptive du bien et valorisation enregistrées avec l'étude (valorisation.js).
     try { if(window.FidiValorisation) FidiValorisation.restaurer(); } catch(e){}
+    // Impact des contraintes (PPRN, autres) enregistré avec l'étude : l'avant / après reprend sa place.
+    try { if(window.FidiContraintes) FidiContraintes.restaurer(); } catch(e){}
     document.getElementById('results-panel').classList.remove('d-none');
     document.getElementById('btnPrint').classList.remove('d-none');
     document.getElementById('btnPdf').classList.remove('d-none');
@@ -3194,6 +3200,10 @@ function renderResults(d){
   // Estimation
   try { ruineReset(); } catch(e){}  // réinitialise le bâti-ruine à chaque nouvelle analyse
   try { if(window.FidiValorisation) FidiValorisation.reinitialiser(); } catch(e){} // la valorisation ne suit pas d'une étude à l'autre
+  try { if(window.FidiContraintes) FidiContraintes.reinitialiser(); } catch(e){}   // ni l'impact des contraintes
+  window.__fidiImplantation = null;                                                // le potentiel de l'étude précédente ne vaut plus
+  window.__estTerrainAuto = false; window.__estTerrainCle = '';                     // valeur du terrain reportée d'office (surface du cadastre)
+  try { var _ec=document.getElementById('estEcartSurface'); if(_ec){ _ec.classList.add('d-none'); _ec.innerHTML=''; } } catch(e){}
   if(est){
     renderEstimation(est, d.type_bien, d.estimations);
     document.getElementById('estimationRow').classList.remove('d-none');
@@ -3206,6 +3216,8 @@ function renderResults(d){
   } else {
     document.getElementById('estimationRow').classList.add('d-none');
   }
+  // Étude rouverte : l'impact enregistré reprend sa place ; nouvelle analyse : il se calcule dès que le potentiel constructible est connu.
+  try { if(window.FidiContraintes) FidiContraintes.restaurer(); } catch(e){}
 }
 
 // ─── Score ────────────────────────────────────────────────────────────────────
@@ -4835,16 +4847,43 @@ function renderEstTypes(estimations, typeBien){
   const wrap = document.getElementById('estTypesWrap');
   const body = document.getElementById('estTypesBody');
   if(!wrap || !body) return;
+  renderEstCards(estimations, typeBien);
+  // Décote surfacique terrain (abattement de contenance) sous les cartes
+  renderTerrainDecote((estimations||{}).terrain);
+  // Décote surfacique promoteur — prix du terrain côté opérateur (bloc pro)
+  renderPromoteurBox((estimations||{}).terrain);
+  // Si la parcelle est déjà connue (recherche par réf. cadastre), auto-remplit la surface
+  try { if(typeof etudeAutoFillContenance === 'function') etudeAutoFillContenance(); } catch(e){}
+}
+// Les trois tuiles seules (sans relancer les tableaux de décote). La tuile du « bien analysé » reprend la valeur RETENUE dans la
+// carte « Estimation vénale » (surface du cadastre, décote de contenance, état, valorisation, contraintes) : les deux blocs
+// donnent toujours le même montant.
+window.fidiMajTuiles = function(){ var d = window.__fidiData; if(d && d.estimations) try { renderEstCards(d.estimations, d.type_bien); } catch(e){} };
+function renderEstCards(estimations, typeBien){
+  const wrap = document.getElementById('estTypesWrap');
+  const body = document.getElementById('estTypesBody');
+  if(!wrap || !body) return;
   estimations = estimations || {};
+  const retenu = ((window.__fidiData||{}).estimation) || {};
   const defs = [
     { key:'maison',      label:'Maison',      icon:'bi-house-door',       color:'#e4241c', unit:'bâti' },
     { key:'appartement', label:'Appartement', icon:'bi-building',         color:'#0d6efd', unit:'bâti' },
     { key:'terrain',     label:'Terrain',     icon:'bi-bounding-box',     color:'#198754', unit:'terrain' },
   ];
   const cards = defs.map(d=>{
-    const e = estimations[d.key];
+    let e = estimations[d.key];
     const active = (typeBien||'').toLowerCase().includes(d.key) ||
                    (d.key==='maison' && (typeBien||'')==='maison');
+    // Bien analysé : valeur retenue (celle de la carte « Estimation vénale »), pas le simple produit surface × prix médian.
+    let note = '';
+    if(active && retenu.valeur_med > 0 && (!e || Math.round(retenu.valeur_med) !== Math.round(e.valeur_med))){
+      const marche = e;
+      e = { valeur_med: retenu.valeur_med, valeur_min: retenu.valeur_min, valeur_max: retenu.valeur_max,
+            surface: retenu.surface || (marche && marche.surface), prix_m2: (retenu.surface > 0 && retenu.contraintes ? retenu.contraintes.avant.med / retenu.surface : (retenu.prix_m2 != null ? retenu.prix_m2 : (marche && marche.prix_m2))),
+            nb: marche && marche.nb, standard: false };
+      note = '<div class="est-tuile-note">Valeur retenue (voir « Estimation vénale » ci-dessus)'
+        + (retenu.contraintes ? ' · sans les contraintes : <b>' + fmtEur(retenu.contraintes.avant.med) + '</b> · moins-value − ' + fmtEur(retenu.contraintes.perte_eur) : '') + '</div>';
+    }
     if(!e || e.valeur_med==null){
       return `<div class="col-md-4"><div class="border rounded p-2 h-100 bg-light">
         <div class="fw-semibold small" style="color:${d.color}"><i class="bi ${d.icon} me-1"></i>${d.label}</div>
@@ -4855,19 +4894,13 @@ function renderEstTypes(estimations, typeBien){
       <div class="fw-semibold small" style="color:${d.color}"><i class="bi ${d.icon} me-1"></i>${d.label}${active?' <span class="badge bg-light text-dark border" style="font-size:.55rem;">bien analysé</span>':''}</div>
       <div class="fw-bold mt-1" style="font-size:1.25rem;color:var(--fidi-blue);">${fmtEur(e.valeur_med)}</div>
       <div class="text-muted" style="font-size:.72rem;">${fmtEur(e.valeur_min)} – ${fmtEur(e.valeur_max)}</div>
-      <div class="text-muted mt-1" style="font-size:.7rem;">${surfTxt} × ${fmtM2(e.prix_m2)}/m² ${d.unit} · n=${e.nb||'?'}</div>
+      <div class="text-muted mt-1" style="font-size:.7rem;">${surfTxt} × ${fmtM2(e.prix_m2)} ${d.unit} · n=${e.nb||'?'}</div>${note}
     </div></div>`;
   }).join('');
   body.innerHTML = cards;
   // Affiche le bloc seulement si au moins un type a une estimation
   const any = defs.some(d=>estimations[d.key] && estimations[d.key].valeur_med!=null);
   wrap.style.display = any ? '' : 'none';
-  // Décote surfacique terrain (abattement de contenance) sous les cartes
-  renderTerrainDecote(estimations.terrain);
-  // Décote surfacique promoteur — prix du terrain côté opérateur (bloc pro)
-  renderPromoteurBox(estimations.terrain);
-  // Si la parcelle est déjà connue (recherche par réf. cadastre), auto-remplit la surface
-  try { if(typeof etudeAutoFillContenance === 'function') etudeAutoFillContenance(); } catch(e){}
 }
 
 // ═══ Décote surfacique terrain (abattement de contenance) ════════════════════
@@ -4972,6 +5005,10 @@ function valeurAgricoleM2(nature, cp){
 // que le tableau marron/crème), bornes basse −15 % / haute +20 %, libellé de zone.
 function syncEstimationBlue(nature, contenance, vM2, typez){
   if(!(contenance > 0) || !(vM2 > 0)) return;
+  const cle = 'zone|' + nature + '|' + Math.round(contenance) + '|' + vM2;
+  if(window.__estTerrainCle === cle) return;      // rien n'a changé : ne pas effacer un ajustement posé depuis
+  window.__estTerrainCle = cle; window.__estTerrainAuto = true; estAjustementsOublier();
+  try{ if(window.FidiContraintes) FidiContraintes.suspendre(); }catch(e){}
   const med = Math.round(contenance * vM2);
   const min = Math.round(med * 0.85), max = Math.round(med * 1.20);
   const setT = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val; };
@@ -4989,6 +5026,7 @@ function syncEstimationBlue(nature, contenance, vM2, typez){
   const d = window.__fidiData || {}; d.estimation = d.estimation || {};
   d.estimation.valeur_med = med; d.estimation.valeur_min = min; d.estimation.valeur_max = max;
   d.estimation.prix_m2 = vM2; d.estimation.surface = contenance; d.estimation.zonage_nature = nature;
+  try{ if(window.FidiValorisation) FidiValorisation.apresAjustement(); else if(window.FidiContraintes) FidiContraintes.reprendre(); }catch(e){}
 }
 // Conteneur titré commun aux deux tableaux de décote (encadrement + bordure colorée épaisse).
 function ensureDecotesWrap(anchor){
@@ -5153,7 +5191,16 @@ function calcTerrainCustom(pRef, sRef, a, floor){
     var nat = terrainNature();
     var blue = document.getElementById('est-valeur');
     var blueEmpty = !blue || (blue.textContent || '').trim() === '' || (blue.textContent || '').trim() === '—';
-    if(blueEmpty && nat !== 'agricole' && nat !== 'naturel'){
+    // Terrain étudié sans surface saisie (ou surface du cadastre retenue) : la valeur suit le TOTAL des parcelles, y compris quand une
+    // parcelle s'ajoute après le premier calcul (avant la 1.68.0, la valeur restait celle de la première parcelle seule).
+    var _tb = String((window.__fidiData && window.__fidiData.type_bien) || (window.__fidiInputs && window.__fidiInputs.typeBien) || '').toLowerCase();
+    var _saisie = Number((window.__fidiInputs || {}).surface) || 0;
+    var auto = blueEmpty || window.__estTerrainAuto || (_tb.indexOf('terrain') >= 0 && !(_saisie > 0));
+    var cleT = 'batir|' + Math.round(S) + '|' + pBatir.toFixed(4);
+    estEcartSurface(_tb, _saisie, S, auto);
+    if(auto && nat !== 'agricole' && nat !== 'naturel' && window.__estTerrainCle !== cleT){
+      window.__estTerrainCle = cleT; window.__estTerrainAuto = true; estAjustementsOublier();
+      try{ if(window.FidiContraintes) FidiContraintes.suspendre(); }catch(e){}
       var med = Math.round(pBatir * S);
       var mn = Math.round(med * 0.85), mx = Math.round(med * 1.20);
       var setB = function(id, v){ var el = document.getElementById(id); if(el) el.textContent = v; };
@@ -5167,9 +5214,26 @@ function calcTerrainCustom(pRef, sRef, a, floor){
       var dd = window.__fidiData || {}; dd.estimation = dd.estimation || {};
       dd.estimation.valeur_med = med; dd.estimation.valeur_min = mn; dd.estimation.valeur_max = mx;
       dd.estimation.prix_m2 = pBatir; dd.estimation.surface = S; dd.estimation.zonage_nature = nat || 'terrain';
+      try{ if(window.FidiValorisation) FidiValorisation.apresAjustement(); else if(window.FidiContraintes) FidiContraintes.reprendre(); }catch(e){}
     }
   }
 }
+// Terrain : la surface saisie n'est pas celle du cadastre → on le dit, et on propose de retenir le total des parcelles.
+function estEcartSurface(type, saisie, cadastre, auto){
+  var el = document.getElementById('estEcartSurface'); if(!el) return;
+  var ecart = type.indexOf('terrain') >= 0 && saisie > 0 && cadastre > 0 && Math.abs(saisie - cadastre) > 1 && !auto;
+  el.classList.toggle('d-none', !ecart);
+  var n = 1 + (window.__terrainExtra || []).filter(function(x){ return Number(x) > 0; }).length;
+  el.innerHTML = !ecart ? '' : '<i class="bi bi-exclamation-triangle me-1"></i>L\'estimation ci-dessus porte sur la surface saisie (<b>' + fmt(saisie) + ' m²</b>). Le cadastre donne <b>' + fmt(Math.round(cadastre)) + ' m²</b> pour '
+    + (n > 1 ? 'les ' + n + ' parcelles' : 'la parcelle') + ' du terrain. <button type="button" class="btn btn-sm btn-light ms-1" onclick="estRetenirCadastre()">Retenir la surface du cadastre</button>';
+}
+// La valeur de départ change (surface du cadastre) : la décote d'état ou l'ajustement « ruine » posé sur l'ancienne valeur ne vaut plus.
+function estAjustementsOublier(){
+  window.__estBase = null; window.__etatDecotePct = 0; window.__ruineAppliedDelta = 0; if(window.__ruineLast) window.__ruineLast.applied = false;
+  ['ruineAppliedTag','etatAppliedTag'].forEach(function(id){ var t = document.getElementById(id); if(t) t.textContent = ''; });
+  var dd = window.__fidiData || {}; if(dd.estimation){ dd.estimation.etat_decote_pct = 0; dd.estimation.ruine_delta = 0; }
+}
+function estRetenirCadastre(){ window.__estTerrainAuto = true; window.__estTerrainCle = ''; try { etudeAutoFillContenance(); } catch(e){} if(window.FidiGuard && FidiGuard.setDirty) FidiGuard.setDirty(); }
 
 // ═══ Bâtiment en ruine / à détruire / très vétuste ═══════════════════════════
 // Ajoute (ou retire) MANUELLEMENT une moins-value (démolition) ou une plus-value
@@ -5210,10 +5274,11 @@ function ruineCalc(){
     + fmt(Math.abs(delta)) + ' €</span> <span class="text-muted">('+fmt(surf)+' m² × '+fmt(taux)+' €/m²'+(mode==='vetuste'?' × (1−vétusté)':'')+')</span>';
 }
 function ruineApply(add){
+  try{ if(window.FidiContraintes) FidiContraintes.suspendre(); }catch(e){} // on repart de la valeur sans les contraintes
   var delta = Number(window.__ruineDelta||0);
-  if(add){ ruineCalc(); delta = Number(window.__ruineDelta||0); if(!delta) return; }
+  if(add){ ruineCalc(); delta = Number(window.__ruineDelta||0); if(!delta){ try{ if(window.FidiContraintes) FidiContraintes.reprendre(); }catch(e){} return; } }
   if(!window.__estBase){ window.__estBase = { med: ruineParse('est-med'), min: ruineParse('est-min'), max: ruineParse('est-max') }; }
-  if(!(window.__estBase.med>0)){ var r=document.getElementById('ruineResult'); if(r) r.innerHTML='<span class="text-danger">Estimation vénale non renseignée — impossible d\'ajouter.</span>'; return; }
+  if(!(window.__estBase.med>0)){ var r=document.getElementById('ruineResult'); if(r) r.innerHTML='<span class="text-danger">Estimation vénale non renseignée — impossible d\'ajouter.</span>'; try{ if(window.FidiContraintes) FidiContraintes.reprendre(); }catch(e){} return; }
   var applied = add ? delta : 0;
   window.__ruineAppliedDelta = applied;
   var med = Math.max(0, window.__estBase.med + applied);
@@ -5314,8 +5379,9 @@ function etatOpen(){
     '</div>';
 }
 function etatApply(apply){
+  try{ if(window.FidiContraintes) FidiContraintes.suspendre(); }catch(e){} // on repart de la valeur sans les contraintes
   if(!window.__estBase){ window.__estBase = { med: ruineParse('est-med'), min: ruineParse('est-min'), max: ruineParse('est-max') }; }
-  if(!(window.__estBase.med>0)){ var r=document.getElementById('etatResult'); if(r) r.innerHTML='<span class="text-danger">Estimation vénale non renseignée.</span>'; return; }
+  if(!(window.__estBase.med>0)){ var r=document.getElementById('etatResult'); if(r) r.innerHTML='<span class="text-danger">Estimation vénale non renseignée.</span>'; try{ if(window.FidiContraintes) FidiContraintes.reprendre(); }catch(e){} return; }
   var pct = apply ? Math.max(0, Math.min(90, Number((document.getElementById('etatPct')||{}).value)||0)) : 0;
   window.__etatDecotePct = pct;
   // EXCLUSIVITÉ : retire toute moins/plus-value « ruine ».
@@ -6685,6 +6751,7 @@ function copyShareUrl(){
 <script src="/carte-aleas.js" defer></script>
 <script src="/secteurs.js" defer></script>
 <script src="/valorisation.js" defer></script>
+<script src="/contraintes-valeur.js" defer></script>
 <script src="/mes-documents.js" defer></script>
 <script src="/assistance.js" defer></script>
 <script src="/presentation.js" defer></script>

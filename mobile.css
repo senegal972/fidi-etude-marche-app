@@ -335,3 +335,16 @@
   .zn-tableau tbody tr{border-bottom:1px solid #dfe3e9;padding:.5rem 0;}
   .zn-tableau tbody th,.zn-tableau tbody td{border:0;padding:.15rem 0;width:auto;}
 }
+
+/* Impact des contraintes sur la valeur (contraintes-valeur.js) */
+@media (max-width:768px){
+  .ctr-avant-apres{grid-template-columns:1fr 1fr;}
+  .ctr-fleche{display:none;}
+  .ctr-perte{grid-column:1 / -1;}
+  .ctr-table,.ctr-table tbody,.ctr-table tr,.ctr-table th,.ctr-table td{display:block;width:100%;}
+  .ctr-table th{border-top:1px solid #e3e8ef;padding-bottom:0;}
+  .ctr-table td{border-top:0;}
+  .ctr-moins{text-align:left!important;}
+  .ctr-pct,.ctr-nom{font-size:16px;}
+  .ctr-actions{flex-direction:column;align-items:flex-start;}
+}

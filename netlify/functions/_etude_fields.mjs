@@ -314,9 +314,11 @@ export function propsToEtude(p, anneeRows) {
   let ficheBien = null;
   try { ficheBien = JSON.parse((p["Fiche du bien"]?.rich_text || []).map((t) => t.plain_text ?? t.text?.content ?? "").join("") || "null"); } catch { ficheBien = null; }
   if (ficheBien && ficheBien.valorisation && estimation) estimation.valorisation = ficheBien.valorisation;
+  if (ficheBien && ficheBien.contraintes && estimation) estimation.contraintes = ficheBien.contraintes;
 
   const data = {
     ...(ficheBien && ficheBien.fiche ? { fiche_bien: ficheBien.fiche } : {}),
+    ...(ficheBien && ficheBien.contraintes_reglages ? { contraintes_valeur: ficheBien.contraintes_reglages } : {}),
     localisation,
     commune_info,
     dvf_annees,

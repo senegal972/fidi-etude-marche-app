@@ -1,0 +1,29 @@
+/* Impact des contraintes sur la valeur — bloc « Avant / Après » de la carte « Estimation vénale » (contraintes-valeur.js) */
+.ctr-panneau,.ctr-ecart{background:rgba(255,255,255,.96);color:#213547;border-radius:10px;padding:.65rem .75rem;font-size:.82rem;clear:both;}
+.ctr-ecart{border-left:4px solid #f0ad4e;}
+.ctr-tag{color:#ffd54f;}
+.ctr-tete{font-weight:700;margin-bottom:.45rem;}
+.ctr-etat{font-weight:600;font-size:.72rem;border:1px solid #c9d3df;border-radius:999px;padding:.05rem .5rem;margin-left:.35rem;white-space:nowrap;}
+.ctr-avant-apres{display:grid;grid-template-columns:1fr auto 1fr 1fr;gap:.5rem;align-items:stretch;margin-bottom:.55rem;}
+.ctr-case{border:1px solid #d7dee8;border-radius:8px;padding:.45rem .55rem;display:flex;flex-direction:column;min-width:0;}
+.ctr-case span{font-size:.7rem;text-transform:uppercase;letter-spacing:.02em;color:#5b6573;}
+.ctr-case b{font-size:1.12rem;line-height:1.25;}
+.ctr-case small{font-size:.72rem;color:#5b6573;}
+.ctr-apres{border-color:var(--fidi-blue,#1a3a6e);border-width:2px;}
+.ctr-perte b{color:#b02a37;}
+.ctr-fleche{display:flex;align-items:center;color:#5b6573;font-size:1.1rem;}
+.ctr-table{width:100%;border-collapse:collapse;margin-bottom:.45rem;}
+.ctr-table th,.ctr-table td{padding:.3rem .35rem;border-top:1px solid #e3e8ef;vertical-align:middle;font-weight:400;text-align:left;}
+.ctr-table th{font-weight:600;}
+.ctr-table th small{display:block;font-weight:400;color:#5b6573;font-size:.72rem;}
+.ctr-moins{color:#b02a37;font-weight:700;white-space:nowrap;text-align:right!important;}
+.ctr-neutre{color:#5b6573;}
+.ctr-pct{display:inline-block;width:5.2rem;padding:.15rem .35rem;font-size:.85rem;}
+.ctr-nom{padding:.15rem .4rem;font-size:.85rem;}
+.ctr-table .btn-outline-light{color:#b02a37;border-color:#e3b9bd;}
+.ctr-actions{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;}
+.ctr-actions .btn,.ctr-ouvrir{border:1px solid #c9d3df;font-weight:600;}
+.ctr-appliquer{font-weight:600;display:flex;gap:.4rem;align-items:center;margin:0;}
+.ctr-note{font-size:.74rem;color:#5b6573;margin:.45rem 0 0;}
+.est-tuile-note{font-size:.7rem;color:#5b6573;border-top:1px dashed #d7dee8;margin-top:.3rem;padding-top:.25rem;}
+@media print{.ctr-actions,.ctr-ouvrir,.ctr-table .btn{display:none!important;}}

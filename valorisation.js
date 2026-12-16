@@ -188,7 +188,8 @@
   function fiche() {
     var d = donnees();
     if (!d.fiche_bien) {
-      var surf = nombre(d.estimation.surface || (window.__fidiInputs || {}).surface);
+      var terrain = String(d.type_bien || (window.__fidiInputs || {}).typeBien || '').toLowerCase().indexOf('terrain') >= 0; // la surface d'un terrain n'est pas une surface habitable
+      var surf = terrain ? 0 : nombre(d.estimation.surface || (window.__fidiInputs || {}).surface);
       d.fiche_bien = { pieces: '', chambres: '', sdb: '', sde: '', wc: '', niveaux: '', habitable: surf || '', terrain: '', exposition: '', assainissement: '', mitoyennete: '',
         listePieces: [], annexes: {}, atouts: {} };
     }
@@ -197,6 +198,8 @@
   }
   function prixM2() { return nombre(donnees().estimation.prix_m2); }
   // Valeurs avant valorisation : lues à l'écran (elles portent déjà la décote d'état ou l'ajustement « ruine »).
+  // Les contraintes (contraintes-valeur.js) sont le dernier ajustement : on les écarte avant de lire l'écran, on les repose après.
+  function contraintes(m) { try { if (window.FidiContraintes && window.FidiContraintes[m]) window.FidiContraintes[m](); } catch (e) {} }
   function capturer() { etat.avant = { med: lireBorne('est-med'), min: lireBorne('est-min'), max: lireBorne('est-max') }; return etat.avant; }
 
   function ecrire(r) {
@@ -219,23 +222,27 @@
   }
   function appliquer() {
     var d = donnees();
+    contraintes('suspendre');
     if (!window.__estBase) window.__estBase = { med: lireBorne('est-med'), min: lireBorne('est-min'), max: lireBorne('est-max') }; // base saine pour l'état / la ruine
     if (!etat.avant || !etat.actif) capturer();
-    if (!(etat.avant.med > 0)) return null;
+    if (!(etat.avant.med > 0)) { contraintes('reprendre'); return null; }
     var r = calculer(fiche(), etat.avant, prixM2());
     etat.actif = r.pct > 0 || r.annexes_eur > 0;
     if (etat.actif) { ecrire(r); d.estimation.valorisation = { pct: r.pct, annexes_eur: r.annexes_eur, lignes: r.lignes, avant_med: etat.avant.med, med: r.med, avant: { med: etat.avant.med, min: etat.avant.min, max: etat.avant.max } }; }
     else { ecrire({ med: etat.avant.med, min: etat.avant.min, max: etat.avant.max }); delete d.estimation.valorisation; }
     majResume();
+    contraintes('reprendre');
     if (window.FidiGuard && window.FidiGuard.setDirty) window.FidiGuard.setDirty();
     return r;
   }
   function retirer() {
+    contraintes('suspendre');
     if (etat.actif && etat.avant) ecrire({ med: etat.avant.med, min: etat.avant.min, max: etat.avant.max });
     etat.actif = false; delete donnees().estimation.valorisation; majResume();
+    contraintes('reprendre');
   }
   // Appelé par index.html après une décote d'état ou un ajustement « ruine » : la valorisation se repose sur la nouvelle valeur.
-  api.apresAjustement = function () { var etait = etat.actif; etat.actif = false; capturer(); if (etait) { etat.actif = true; appliquer(); } };
+  api.apresAjustement = function () { var etait = etat.actif; contraintes('suspendre'); etat.actif = false; capturer(); if (etait) { etat.actif = true; appliquer(); } else contraintes('reprendre'); };
   // Nouvelle analyse : la valorisation de l'étude précédente ne suit pas.
   api.reinitialiser = function () { etat.avant = null; etat.actif = false; var t = $('valoAppliedTag'); if (t) t.textContent = ''; var r = $('valoResume'); if (r) { r.classList.add('d-none'); r.innerHTML = ''; } };
   api.retirer = retirer;

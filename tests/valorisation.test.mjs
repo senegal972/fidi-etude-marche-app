@@ -58,7 +58,7 @@ test("branchements : bouton, rappel sous l'estimation, raccord avec l'état et l
   const page = lire("index.html");
   assert.match(page, /id="btnValoriser" onclick="FidiValorisation\.ouvrir\(\)"/);
   assert.match(page, /id="valoResume"/); assert.match(page, /id="valoAppliedTag"/);
-  assert.equal((page.match(/FidiValorisation\.apresAjustement\(\)/g) || []).length, 2, "après la décote d'état et après l'ajustement « ruine »");
+  assert.ok((page.match(/FidiValorisation\.apresAjustement\(\)/g) || []).length >= 2, "après la décote d'état et après l'ajustement « ruine » (et quand la valeur du terrain est reportée)");
   assert.match(page, /FidiValorisation\.reinitialiser\(\)/);
   assert.match(page, /valorisation\.js/); assert.match(page, /valorisation\.css/);
   // L'écran n'a pas de style en ligne (classes de valorisation.css) ; seul le bloc du rapport imprimé, avant la partie écran, en porte.
