@@ -78,7 +78,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.69.0 | 2026-12-16 | Claude Code (cloud) | Avis de valeur : décote de contraintes du terrain reprise de l'étude (calcul, 5 ter, 7 ter, document) | 228c70a |
 | 1.70.0 | 2026-12-16 | Claude Code (cloud) | Avis de valeur : reprise complète de l'étude (parcelles, potentiel, risques, carte PPRN, cellules vides complétées), bouton d'annonce à coche, « Valeur vénale retenue » et « Fourchette multi-méthodes » repensées, abattement de contenance partagé | 144ebdd |
 | 1.71.0 | 2026-12-17 | Claude Code (cloud) | Étude : société qui signe les documents affichée dans le bandeau, lien vers Mes sociétés ; tableaux du potentiel constructible sur téléphone | 7245654 |
-| 1.72.0 | 2026-12-17 | Claude Code (cloud) | Avis rouvert depuis « Mes avis & versions » ou récupéré en ligne : complété depuis l'étude affichée (même étude, avis du compte) | (ce commit) |
+| 1.72.0 | 2026-12-17 | Claude Code (cloud) | Avis rouvert depuis « Mes avis & versions » ou récupéré en ligne : complété depuis l'étude affichée (même étude, avis du compte) | `e66305e` |
+| 1.73.0 | 2026-12-17 | Claude Code (cloud) | Documents imprimés : carte des aléas telle qu'affichée à l'écran (vue, calques, contours, légende) dans le rapport A4, le récapitulatif et l'avis | (ce commit) |
 
 ## État des branches au 2026-11-16
 

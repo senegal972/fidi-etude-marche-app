@@ -770,7 +770,7 @@
     return head('Localisation & risques', 'Carte du bien, risques naturels et PPRN') +
       (hasGeo
         ? '<div class="av-cartes"><figure class="av-carte"><div class="av-map-wrap"><img class="av-map-img" src="' + esc(mapImg) + '" alt="Carte de localisation (IGN)"/><span class="av-map-pin" title="Bien">📍</span></div><figcaption>Situation du bien (fond IGN)</figcaption></figure>' +
-          (L.carteAleas ? '<figure class="av-carte"><div class="av-map-wrap"><img class="av-map-img" src="' + esc(L.carteAleas) + '" alt="Zonage réglementaire du PPRN et cadastre"/><span class="av-map-pin" title="Bien">📍</span></div><figcaption>Zonage réglementaire du PPRN et parcelles cadastrales <span class="av-prefill-flag">étude</span></figcaption></figure>' : '') + '</div>'
+          (L.carteAleas ? '<figure class="av-carte"><div class="av-map-wrap"><img class="av-map-img" src="' + esc(L.carteAleas) + '" alt="Zonage réglementaire du PPRN et cadastre"/>' + (L.carteAleasVue ? '' : '<span class="av-map-pin" title="Bien">📍</span>') + '</div><figcaption>' + (L.carteAleasVue ? 'Carte des aléas telle qu\'affichée dans l\'étude' : 'Zonage réglementaire du PPRN et parcelles cadastrales') + ' <span class="av-prefill-flag">étude</span></figcaption></figure>' : '') + '</div>'
         : '<div class="av-tip" style="padding:.8rem;">Lancez une analyse dans l\'étude (ou renseignez latitude/longitude) pour afficher la carte.</div>') +
       '<div style="display:flex;gap:.4rem;flex-wrap:wrap;margin:.5rem 0;">' +
       (mapsUrl ? '<a class="btn btn-sm btn-outline-primary" href="' + mapsUrl + '" target="_blank" rel="noopener"><i class="bi bi-geo-alt me-1"></i>Voir sur Google Maps</a>' : '') +
@@ -911,7 +911,15 @@
     // Carte du zonage des risques avec le cadastre (PPRN de Martinique), zonages réglementaires et secteurs qui couvrent le terrain.
     try {
       var al = window.__fidiAleas || {};
-      d.loc.carteAleas = al.mapImg ? String(al.mapImg) : (d.loc.carteAleas || '');
+      // Carte telle qu'affichée dans l'étude (vue, calques, contours du terrain) ; à défaut l'image fixe du service, marqueur ajouté.
+      var vueAl = null;
+      try { vueAl = (window.FidiCarteAleas && window.FidiCarteAleas.vue) ? window.FidiCarteAleas.vue({ largeur: 900, qualite: 0.8 }) : null; } catch (eV) { vueAl = null; }
+      if (vueAl && vueAl.image) {
+        d.loc.carteAleas = vueAl.image; d.loc.carteAleasVue = true;
+        d.loc.carteAleasTexte = window.FidiCarteAleas.texteVue(vueAl); d.loc.carteAleasLegendes = (vueAl.legendes || []).slice(0, 6);
+      } else if (al.mapImg && !(d.loc.carteAleasVue && d.loc.carteAleas)) {
+        d.loc.carteAleas = String(al.mapImg); d.loc.carteAleasVue = false; d.loc.carteAleasTexte = ''; d.loc.carteAleasLegendes = [];
+      }
       poserAuto(d.loc, 'zonages', zonagesEtudeTexte(fidi));
       poserAuto(d.loc, 'secteurs', secteursEtudeTexte());
       var icp = fidi.risques && fidi.risques.icpe, ic = icp == null ? null : (Array.isArray(icp) ? icp.length : (typeof icp === 'object' ? icp.count : icp));
@@ -6303,13 +6311,18 @@
       }
       if (L.carteAleas) {
         html += '<div style="text-align:center;margin:8px 0;page-break-inside:avoid;">' +
-          '<div style="position:relative;display:inline-block;max-width:70%;">' +
+          '<div style="position:relative;display:inline-block;max-width:' + (L.carteAleasVue ? '100%' : '70%') + ';">' +
             '<img src="' + esc(L.carteAleas) + '" alt="Zonage réglementaire du PPRN et cadastre" style="max-width:100%;border:1px solid #bfbfbf;display:block;"/>' +
-            '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);pointer-events:none;">' +
+            '<div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-100%);pointer-events:none;' + (L.carteAleasVue ? 'display:none;' : '') + '">' +
               '<svg width="26" height="35" viewBox="0 0 24 32"><path d="M12 0C5.4 0 0 5.4 0 12c0 8 12 20 12 20s12-12 12-20c0-6.6-5.4-12-12-12z" fill="#e4241c" stroke="#fff" stroke-width="1.5"/><circle cx="12" cy="12" r="4.5" fill="#fff"/></svg>' +
             '</div>' +
           '</div>' +
-          '<div style="font-size:8px;color:#5c6470;">Zonage réglementaire du plan de prévention des risques naturels et parcelles cadastrales — service officiel du PPRN de Martinique. Document indicatif : seul le plan approuvé fait foi.</div>' +
+          (L.carteAleasVue
+            ? '<div style="font-size:8px;color:#5c6470;">' + esc(L.carteAleasTexte || '') + ' Document indicatif : seul le plan approuvé fait foi.</div>' +
+              ((L.carteAleasLegendes || []).length ? '<div style="margin-top:6px;text-align:left;">' + L.carteAleasLegendes.map(function (x) {
+                return '<div style="display:inline-block;vertical-align:top;margin:0 10px 6px 0;page-break-inside:avoid;"><div style="font-size:8px;font-weight:700;color:#1a3a6e;">' + esc(x.nom) + '</div><img src="' + esc(x.url) + '" alt="Légende : ' + esc(x.nom) + '" style="max-width:230px;display:block;"/></div>';
+              }).join('') + '</div>' : '')
+            : '<div style="font-size:8px;color:#5c6470;">Zonage réglementaire du plan de prévention des risques naturels et parcelles cadastrales — service officiel du PPRN de Martinique. Document indicatif : seul le plan approuvé fait foi.</div>') +
         '</div>';
       }
       if (riskLines.length) html += '<table>' + riskLines.map(function (r) { return row(r[0], esc(r[1])); }).join('') + '</table>';

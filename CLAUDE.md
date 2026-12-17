@@ -274,7 +274,12 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   cela le zonage est décalé de plusieurs mètres par rapport au cadastre. Dalle illisible en direct : second essai par `/api/img-proxy`.
 - Une seule carte à la fois (`demonter()` appelé par `renderAleasPpr` avant de réécrire le bloc). Contours du terrain `interactive:false`
   (`parcelles()`, rappelé par `refreshExtraParcellesUI`). Légendes : `GetLegendGraphic` des calques actifs. Le récapitulatif imprimé passe par
-  `htmlImpression(bloc, image)` (image fixe à la place de la carte) ; le rapport A4 garde `__fidiAleas.mapImg`. **Hors Martinique** (1.67.0) :
+  **documents imprimés = carte telle qu'affichée** (1.73.0) : `capturer()` redessine sur un canvas les dalles de `tilePane` (fonds et calques, dans leur ordre et avec
+  leur opacité), les contours (`L.Polyline` de la carte) et le marqueur ; `vue()` rend `{ image, fond, calques, legendes[{ nom, url }], contours }` — copie de
+  l'instant, sinon la dernière gardée (`planifier()`, après chaque déplacement, changement de calque ou chargement de dalles). **Toute image de la carte est
+  chargée avec `crossOrigin:'anonymous'`** (dalles, images du PPRN) : sans cela le canvas est illisible et le document retombe sur l'image fixe. `htmlVue(vue, { unite, sansLegende })`
+  et `texteVue(vue)` (purs, testés) servent à `htmlImpression(bloc, image)` (récapitulatif), à `aleasBlock()` de `rapport-a4.js` et à l'avis (`loc.carteAleas`,
+  `carteAleasVue`, `carteAleasTexte`, `carteAleasLegendes` ; copie réduite à 900 px). Repli : `__fidiAleas.mapImg` (image fixe du service). **Hors Martinique** (1.67.0) :
   `renderAleasGeorisques` monte la même carte avec `source:'georisques'` → `couchesGeorisques(insee)` (`COUCHES_GR`, WMS national
   `www.georisques.gouv.fr/services`, projection web, `L.tileLayer.wms` en direct ; cartes d'inondation selon le territoire, `territoireGr`).
   Ce service ne contient pas le zonage détaillé des PPR : seul leur périmètre (`SUPGPU`) est tracé, et l'aide sous la carte le dit. Tests : `tests/carte-aleas.test.mjs`.

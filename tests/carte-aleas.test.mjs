@@ -64,3 +64,21 @@ test("zonages : le contrôle porte sur la parcelle principale et les parcelles a
   assert.match(Z.portee({ surface_terrain_m2: 10 }), /sur le contour de la parcelle,/);
   assert.match(lire("index.html"), /feats\.length && _zg\.parcelleGeom && window\.FidiZonages/);
 });
+
+test("carte des aléas : le document imprimé reprend la carte affichée, sa légende et dit ce qu'elle montre", () => {
+  const vue = { image: "data:image/jpeg;base64,AAAA", fond: "Plan IGN", calques: ["Zonage réglementaire PPRN", "Cadastre"], contours: 2,
+    legendes: [{ nom: "Zonage réglementaire PPRN", url: C.urlLegende("zone_reglementaire") }] };
+  const t = C.texteVue(vue);
+  assert.match(t, /fond : Plan IGN/); assert.match(t, /Zonage réglementaire PPRN, Cadastre/); assert.match(t, /rose/); assert.match(t, /violet/);
+  assert.doesNotMatch(C.texteVue({ ...vue, contours: 1 }), /violet/); assert.doesNotMatch(C.texteVue({ ...vue, contours: 0 }), /rose/);
+  const h = C.htmlVue(vue);
+  assert.match(h, /class="al-vue" src="data:image\/jpeg/); assert.match(h, /GetLegendGraphic&amp;LAYER=zone_reglementaire/);
+  assert.doesNotMatch(h, /loading="lazy"/);   // une image différée ne se charge pas dans une fenêtre d'impression
+  assert.doesNotMatch(C.htmlVue(vue, { sansLegende: true }), /al-vue-legende"/);
+  assert.equal(C.htmlVue(null), ""); assert.equal(C.htmlVue({}), "");
+  // Sans copie possible, l'image fixe du service reste le repli ; les trois documents sont branchés sur la vue de l'écran.
+  const src = lire("carte-aleas.js");
+  assert.match(src, /img\.crossOrigin = 'anonymous'/); assert.equal((src.match(/crossOrigin: 'anonymous'/g) || []).length, 5);
+  assert.match(src, /else if \(image\) zone\.innerHTML/);
+  assert.match(lire("rapport-a4.js"), /FidiCarteAleas\.vue\(\)/); assert.match(lire("avis-valeur.js"), /FidiCarteAleas\.vue\(\{ largeur: 900/);
+});
