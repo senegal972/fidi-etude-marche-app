@@ -178,6 +178,9 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   l'étude est une tuile de ce tableau.** `window.fidiEtudeContact()` → `{ nature, nom, email, telephone }` (lu par `facture.js`) ; « Mémoriser »
   écrit dans `localStorage` `fidi:clients` (liste commune à l'étude, à l'avis et à la facture). « Essai » vide et masque le destinataire.
   Rien n'est imprimé de ce bloc hors le titre. Tests : `tests/profils-bandeau.test.mjs`.
+- **Société qui signe** (1.71.0) : `#eaSigne` (« Documents signés par … », non imprimé). `FidiEtudeActions.signature(marque, { auteur })` (pur, testé) applique la
+  règle de `Marque.document()` : société `emetteurDefaut`, sinon la première, sinon l'enseigne ; `afficherSignature()` suit `marque:change`, `fidi:compte` et le
+  changement de titre de l'étude ; le lien ouvre `Compte.rubrique('tabSocietes')`. Étude d'un autre compte : société de l'auteur, sans lien.
 
 ### Potentiel constructible — `implantation.js` (`FidiImplantation`)
 - `compute(p)` (pur, testé sur des rectangles) : zone après reculs, emprise, surface de plancher, bâtiments placés. S'y ajoutent :

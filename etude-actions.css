@@ -49,3 +49,8 @@
 .ev-texte{flex:1;min-width:0;display:flex;flex-direction:column;font-size:.8rem;color:#465264;overflow-wrap:anywhere;}
 .ev-texte b{font-size:.88rem;color:#1f2a3a;}
 .ev-actions{display:flex;gap:.35rem;flex:none;}
+/* Société qui signe les documents de l'étude. */
+.ea-signe{font-size:.84rem;color:#33404f;background:#f4f6f9;border:1px solid #dfe3e9;border-radius:10px;padding:.4rem .7rem;margin:0 0 .7rem;}
+.ea-signe i{color:var(--fidi-blue-light,#2652a0);margin-right:.25rem;}
+.ea-signe-detail{color:#5b6573;font-size:.78rem;}
+.ea-signe-lien{background:none;border:0;padding:0 0 0 .35rem;color:var(--fidi-blue-light,#2652a0);font-weight:600;font-size:.8rem;text-decoration:underline;}

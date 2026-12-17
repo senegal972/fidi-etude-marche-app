@@ -43,3 +43,26 @@ test("quota d'essais : 2 par défaut, un champ vide ne donne jamais 0", () => {
   assert.match(page, /id="adQuota" min="0" value="2"/);
   assert.doesNotMatch(page, /u\.quota!=null\?u\.quota:5/);
 });
+
+// ── Société qui signe les documents de l'étude (1.71.0) ──
+import vm from "node:vm";
+test("bandeau : la société qui signe les documents est celle par défaut du compte", () => {
+  const document = { getElementById: () => null, addEventListener() {}, readyState: "complete" };
+  const window = { document }; window.window = window;
+  vm.runInContext(lire("etude-actions.js"), vm.createContext({ window, document, localStorage: { getItem: () => null, setItem() {} }, setTimeout }));
+  const S = window.FidiEtudeActions.signature;
+  const deux = { enseigne: "Enseigne", emetteurDefaut: "b", emetteurs: [{ id: "a", raisonSociale: "Société A" }, { id: "b", raisonSociale: "Société B" }] };
+  let s = S(deux);
+  assert.equal(s.nom, "Société B"); assert.equal(s.action, "Changer de société"); assert.match(s.detail, /par défaut.*parmi 2/);
+  s = S({ ...deux, emetteurDefaut: "" });
+  assert.equal(s.nom, "Société A", "sans choix, la première société de la liste signe (même règle que Marque.document)");
+  s = S({ enseigne: "Enseigne", emetteurs: [{ id: "a", raisonSociale: "Seule" }], emetteurDefaut: "a" });
+  assert.equal(s.action, "Modifier");
+  s = S({ enseigne: "Enseigne", emetteurs: [], coordonnees: {} });
+  assert.equal(s.nom, "Enseigne"); assert.equal(s.declaree, false); assert.equal(s.action, "Déclarer ma société");
+  s = S(deux, { auteur: "LEROY Paul" });
+  assert.equal(s.action, "", "étude d'un autre compte : rien à changer ici"); assert.match(s.detail, /LEROY Paul/);
+  assert.equal(S({}).nom, "");
+  assert.match(page, /id="eaSigne"/);
+  assert.match(lire("etude-actions.js"), /Compte\.rubrique\('tabSocietes'\)/);
+});

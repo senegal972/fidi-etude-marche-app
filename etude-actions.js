@@ -51,8 +51,46 @@
     if (typeof window.etudeRefreshDatalist === 'function') window.etudeRefreshDatalist();
     dire(i >= 0 ? 'Contact mis à jour.' : 'Contact mémorisé : il vous sera proposé dans vos prochaines études, avis et factures.');
   }
+  // Société qui signe les documents de l'étude (rapport, récapitulatif, e-mails) : société par défaut du compte,
+  // ou celle de l'auteur quand l'étude affichée est celle d'un autre compte. Pur : testé sans navigateur.
+  function signature(marque, opt) {
+    opt = opt || {};
+    var l = (marque && marque.emetteurs) || [], co = (marque && marque.coordonnees) || {};
+    var e = l.filter(function (x) { return x.id === marque.emetteurDefaut; })[0] || l[0];
+    var declaree = !!(e && e.raisonSociale);
+    var nom = declaree ? e.raisonSociale : (co.raisonSociale || (marque && marque.enseigne) || '');
+    var r = { nom: nom, declaree: declaree, nombre: l.length, autre: !!opt.auteur, action: '', detail: '' };
+    if (opt.auteur) { r.detail = 'société de l\'auteur de l\'étude, ' + opt.auteur; return r; }
+    if (!declaree) { r.detail = 'aucune société déclarée dans votre compte'; r.action = 'Déclarer ma société'; return r; }
+    r.detail = l.length > 1 ? 'société par défaut de votre compte, parmi ' + l.length : 'société de votre compte';
+    r.action = l.length > 1 ? 'Changer de société' : 'Modifier';
+    return r;
+  }
+  var ech = function (t) { return String(t == null ? '' : t).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  function afficherSignature() {
+    var p = $('eaSigne'); if (!p || !window.Marque) return;
+    var d = window.__fidiData || {}, moi = '';
+    try { moi = String(window.Compte.state.user.email || '').toLowerCase(); } catch (e) {}
+    var autre = d.__auteurEmail && moi && String(d.__auteurEmail).toLowerCase() !== moi;
+    // Étude d'un autre compte : sa charte est chargée par reopenEtude ; tant qu'elle ne l'est pas, Marque.document() rend la mienne.
+    var s = signature(autre ? window.Marque.document() : window.Marque.get(), { auteur: autre ? (d.__auteur || 'un autre compte') : '' });
+    if (!s.nom) { p.classList.add('d-none'); return; }
+    p.innerHTML = '<i class="bi bi-pen"></i> Documents signés par <b>' + ech(s.nom) + '</b> <span class="ea-signe-detail">(' + ech(s.detail) + ')</span>' +
+      (s.action ? ' <button type="button" class="ea-signe-lien" id="eaSigneLien">' + ech(s.action) + '</button>' : '');
+    p.classList.remove('d-none');
+    var b = $('eaSigneLien');
+    if (b) b.addEventListener('click', function () { if (window.Compte) { window.Compte.open(); setTimeout(function () { window.Compte.rubrique('tabSocietes'); }, 250); } });
+  }
+  window.FidiEtudeActions = { signature: signature, afficherSignature: afficherSignature };
   function demarrer() {
     if (!$('etudeActions')) return;
+    document.addEventListener('marque:change', afficherSignature);
+    document.addEventListener('fidi:compte', afficherSignature);
+    var panneau = $('results-panel');
+    if (panneau && window.MutationObserver) new MutationObserver(afficherSignature).observe(panneau, { attributes: true, attributeFilter: ['class', 'style'] });
+    var titre = $('res-titre');   // le titre change à chaque étude affichée ou rouverte
+    if (titre && window.MutationObserver) new MutationObserver(afficherSignature).observe(titre, { childList: true, characterData: true, subtree: true });
+    afficherSignature();
     ['etudeNatureClient', 'etudeNatureTest'].forEach(function (id) { var r = $(id); if (r) r.addEventListener('change', appliquerNature); });
     var dest = $('inputDestinataire');
     if (dest) { dest.addEventListener('change', completer); dest.addEventListener('blur', completer); dest.addEventListener('input', function () { dire(''); }); }

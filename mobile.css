@@ -108,6 +108,10 @@
   #avisModal .av-etat-enreg{position:absolute;right:.6rem;top:.4rem;font-size:.64rem;white-space:nowrap;max-width:30vw;overflow:hidden;text-overflow:ellipsis;}
   #avisModal .av-etat-enreg br{display:none;}
 
+  /* Potentiel constructible : les tableaux (parcelles, secteurs) défilent dans leur cadre au lieu d'élargir la page. */
+  #implantationBody table{display:block;overflow-x:auto;max-width:100%;font-size:.76rem;}
+  .ea-signe{font-size:.8rem;}
+
   /* ── Fenêtre « Mes avis & versions » ──────────────────────── */
   #avisDossiersModal .modal-dialog{max-width:none;margin:0;}
   #avisDossiersModal .modal-content{min-height:100vh;border-radius:0;border:0;}
