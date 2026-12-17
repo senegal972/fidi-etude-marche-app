@@ -51,7 +51,9 @@ vérifier en production qu'elle répond 401 sans session.
   pour un bien bâti la SHON servirait de base à la comparaison) ; `loc.carteAleas` (`__fidiAleas.mapImg`), `loc.secteurs` (`secteursEtudeTexte`), `loc.zonages`
   (`zonagesEtudeTexte`), `loc.icpe`. **`poserAuto(obj, cle, valeur, anciennes)`** : champ rempli d'office, suivi dans `obj._auto`, mis à jour tant que l'utilisateur ne l'a pas
   modifié. **`completerDepuisEtude(actuel, neuf)`** (appelé par `open()` pour la même étude) : ne complète que les cellules vides — jamais `metadata.ref/date/nature/client`,
-  `bien.statut/prixVente/photos/type`, signataire, comparables, loyers. Non branché : avis rouvert depuis le cloud (`cloudReloadByRef`).
+  `bien.statut/prixVente/photos/type`, signataire, comparables, loyers. **Avis rouvert** (1.72.0) : `completerSiMemeEtude(data)`
+  (même `__srcKey` que l'étude à l'écran, sinon 0) est appelé par `chargerAvis(data, { completer })` — `avis-dossiers.js` passe `completer: !!d.aMoi`, jamais pour l'avis
+  d'un autre compte ni pour une version reprise — et par `cloudReloadByRef`.
 - **Deux rubriques de valeur, mêmes bases** : `abattementTerrain(data)` (contenance, α, K professionnel) sert à `compute()` **et** à `buildV2Input()` ; `acm.prixM2Manuel` est
   repris par la fourchette (`_compOrigine = 'retenu'`, ± 5 %) ; sans comparable, les deux partent du prix du marché de l'étude. Terrain nu : `shob = shon = 0` dans la
   fourchette (aucune construction fictive). Bien bâti : « Sol + construction » active seulement si la charge foncière est saisie (`cfCen > 0`). Rubrique `calcul` : trois étapes

@@ -447,7 +447,7 @@
         if (!d.aMoi && d.nomAuteur) { data.metadata = data.metadata || {}; data.metadata.auteur = d.nomAuteur; }
         // Avis d'un autre compte : le document garde l'identité (société, logo, couleurs) de son auteur.
         var avant = !d.aMoi && d.emailAuteur && window.Marque && Marque.chargerAuteur ? Marque.chargerAuteur('avis:' + d.ref, d.emailAuteur, d.nomAuteur) : Promise.resolve();
-        avant.then(function () { setTimeout(function () { window.AvisValeur.charger(data, { message: 'Avis ouvert : ' + nomRef(d) }); }, 250); });
+        avant.then(function () { setTimeout(function () { window.AvisValeur.charger(data, { message: 'Avis ouvert : ' + nomRef(d), completer: !!d.aMoi }); }, 250); });
       });
     } else if (a === 'reprendre') {
       if (!etat.donneesApercu) return;

@@ -6939,6 +6939,17 @@
   }
   // Ouvre dans l'éditeur un avis fourni (version de travail d'un autre poste, ou version reprise).
   // opts.modifie : contenu différent de l'enregistrement courant → à enregistrer par l'utilisateur.
+  // Avis rouvert (« Mes avis & versions », copie en ligne) alors que SON étude est à l'écran : mêmes reprises qu'à l'ouverture depuis l'étude —
+  // champs suivis (cadastre, risques…) puis cellules vides complétées. Une autre étude à l'écran, ou aucune : rien n'est touché.
+  function completerSiMemeEtude(data) {
+    if (!data || !window.__fidiData) return 0;
+    var cle = ''; try { cle = etudeKeyOf(window.__fidiData, window.__fidiInputs); } catch (e) {}
+    if (!cle || !data.__srcKey || data.__srcKey !== cle) return 0;
+    try { injectEtudeGeoCadastre(data, window.__fidiData, window.__fidiInputs); } catch (e) {}
+    var n = 0; try { n = completerDepuisEtude(data, buildPrefillFromEtude(window.__fidiData, window.__fidiInputs)); } catch (e) {}
+    return n;
+  }
+  function messageCompletees(n) { return n + ' cellule' + (n > 1 ? 's' : '') + ' vide' + (n > 1 ? 's' : '') + ' complétée' + (n > 1 ? 's' : '') + ' depuis l\'étude — vos saisies sont conservées'; }
   function chargerAvis(data, opts) {
     opts = opts || {};
     if (!data || !data.metadata) { toast('Avis illisible', true); return; }
@@ -6948,6 +6959,7 @@
     state.data = ensureExpertBlock(JSON.parse(JSON.stringify(data)));
     state.data.__saved = true;
     state.section = 'metadata';
+    var completees = opts.completer ? completerSiMemeEtude(state.data) : 0;
     if (ref) { try { localStorage.setItem(AVIS_PREFIX + ref, JSON.stringify(state.data)); localStorage.setItem('fidi:avis:last', ref); } catch (e) {} }
     refreshSavedSelect();
     // L'en-tête suit la nature (vente / location) de l'avis chargé, sans reconstruire la fenêtre.
@@ -6966,7 +6978,8 @@
       if (window.FidiGuard) { window.FidiGuard.setDirty(); window.FidiGuard.saveHandler = fidiAvisGuardSave; }
       if (window.AvisDossiers && ref) window.AvisDossiers.ecrireSync(ref, { attente: true });
     } else verifierCopieEnLigne();
-    if (opts.message) toast(opts.message);
+    if (completees) { scheduleAvisAutoSave(); if (window.FidiGuard) { window.FidiGuard.setDirty(); window.FidiGuard.saveHandler = fidiAvisGuardSave; } }
+    if (opts.message) toast(opts.message + (completees ? ' — ' + messageCompletees(completees) : ''));
   }
 
   // Récupère un avis dans le cloud par sa référence (repli quand le local est absent).
@@ -6986,9 +6999,11 @@
           state.data.__saved = true;
           try { localStorage.setItem(AVIS_PREFIX + ref, JSON.stringify(state.data)); localStorage.setItem('fidi:avis:last', ref); } catch (e) {}
           if (window.__fidiData) { try { injectEtudeGeoCadastre(state.data, window.__fidiData, window.__fidiInputs); } catch (e) {} }
+          var nc = completerSiMemeEtude(state.data);
+          if (nc) { try { localStorage.setItem(AVIS_PREFIX + ref, JSON.stringify(state.data)); } catch (e) {} scheduleAvisAutoSave(); }
           refreshSavedSelect();
           try { showSection(state.section || 'metadata'); } catch (e) {}
-          toast('☁️ Avis récupéré depuis le cloud : ' + ref);
+          toast('☁️ Avis récupéré depuis le cloud : ' + ref + (nc ? ' — ' + messageCompletees(nc) : ''));
         }
         // sinon : pas dans le cloud → l'avis vierge reste (nouvel avis pour cette étude)
       })
@@ -7063,7 +7078,7 @@
     _comparatif: comparatifAncienNeuf, _lecture: lectureComparables, _remarques: remarquesComparables,
     _veilleLiens: veilleLiens, _veilleVersComparable: veilleVersComparable,
     // Pour tests/avis-etude.test.mjs
-    _completer: completerDepuisEtude, _poserAuto: poserAuto, _abattement: abattementTerrain, _v2: buildV2Input,
+    _completer: completerDepuisEtude, _completerSiMemeEtude: completerSiMemeEtude, _poserAuto: poserAuto, _abattement: abattementTerrain, _v2: buildV2Input,
     // Pour avis-dossiers.js (fenêtre « Mes avis & versions »)
     lireLocal: lireLocal, supprimerLocal: supprimerLocal, charger: chargerAvis, resume: resumeAvis,
     documentHTML: function (d) { var x = ensureExpertBlock(JSON.parse(JSON.stringify(d))); return buildAvisDocHTML(x, compute(x)); },

@@ -105,3 +105,13 @@ test("bien bâti sans valeur de terrain : « Sol + construction » n'est pas uti
   i = AV._v2(d);
   assert.equal(i.methodes.solConstruction, true, "valeur du terrain saisie : la méthode est utilisée");
 });
+
+test("avis rouvert depuis « Mes avis » : complété seulement si son étude est à l'écran (1.72.0)", () => {
+  const d = AV._defaut();
+  assert.equal(AV._completerSiMemeEtude(d), 0, "aucune étude à l'écran : rien n'est touché");
+  assert.equal(AV._completerSiMemeEtude(null), 0);
+  const source = readFileSync(new URL("../avis-valeur.js", import.meta.url), "utf8");
+  assert.match(source, /data\.__srcKey !== cle\) return 0/, "une autre étude à l'écran ne complète pas l'avis");
+  assert.match(source, /var completees = opts\.completer \? completerSiMemeEtude\(state\.data\) : 0;/);
+  assert.match(readFileSync(new URL("../avis-dossiers.js", import.meta.url), "utf8"), /completer: !!d\.aMoi/, "jamais sur l'avis d'un autre compte");
+});
