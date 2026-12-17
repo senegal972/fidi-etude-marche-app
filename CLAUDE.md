@@ -247,7 +247,11 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
 - `htmlOffre(offre, bien, chaine, resultat, { societe, date })` (pur, styles en ligne aux teintes de référence, passé à `Marque.recolorer`) : parties, bien,
   prix, financement, conditions (`CONDITIONS`, celles de terrain seulement pour un terrain), validité (`VALIDITE_DEFAUT` 10 jours), justification du
   prix (case « Joindre »), signatures, rappel de l'article 1589-1 du code civil (aucun versement) et réserve « ne remplace pas le conseil d'un notaire ».
-  Le montant en lettres est laissé à écrire à la main. Ouvert dans un nouvel onglet avec un bouton d'impression.
+  Montant en toutes lettres : `enLettres(n)` / `eurosEnLettres(n)` (purs, testés). Ouvert dans un nouvel onglet avec un bouton d'impression.
+- (1.74.1) Arrondi **vers le bas** (jamais au-dessus de la valeur retenue) ; `net` = valeur − charges, et la ligne d'écart de la justification vaut
+  `offre − net` (« Arrondi », « Marge de négociation (x %) et arrondi » ou « Ajustement retenu par l'acquéreur ») : la colonne tombe toujours juste.
+  `bien()` cite toutes les parcelles quand l'étude a été lancée par référence cadastrale. Financement : `offre.financeSaisi` (`apport` | `pret`) = champ
+  saisi en dernier, l'autre vaut `offre − lui` et suit le prix (`maj()`).
 - Données : `__fidiData.offre_achat` (réglages + `resultat`), gardées dans le JSON « Fiche du bien » (`notion-save` → `offre`, `_etude_fields` →
   `offre_achat`) ; rappel `#offreResume` (`majRappel()`, appelé à la réouverture et à une nouvelle analyse). Non fait : envoi par e-mail, signature
   électronique, offre reprise dans le rapport A4. Tests : `tests/offre-achat.test.mjs`.

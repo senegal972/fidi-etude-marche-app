@@ -30,7 +30,9 @@ test("offre d'achat : la chaîne reprend chaque plus-value et moins-value et ret
 
 test("offre d'achat : prix maximal = valeur retenue moins les charges ; ouverture = marge en moins", () => {
   const r = O.calculer({ med: 231600 }, { travaux: 20000, autres: [{ nom: "Assainissement", eur: "8 000" }, { nom: "vide", eur: 0 }], margePct: 5, prixDemande: 260000 });
-  assert.equal(r.charges, 28000); assert.equal(r.plafond, 204000); assert.equal(r.ouverture, 193000); assert.equal(r.offre, 193000);
+  assert.equal(r.charges, 28000); assert.equal(r.net, 203600); assert.equal(r.plafond, 203000); assert.equal(r.ouverture, 193000); assert.equal(r.offre, 193000);
+  // L'arrondi se fait vers le bas : jamais au-dessus de la valeur retenue.
+  assert.equal(O.calculer({ med: 154562 }, { margePct: 0 }).offre, 154000);
   assert.ok(r.ouverture <= r.objectif && r.objectif <= r.plafond); assert.equal(r.autres.length, 1);
   assert.equal(r.ecartDemandePct, -25.8); assert.ok(r.alertes.some((a) => /plus de 20 %/.test(a)));
   // Marge absente = hypothèse par défaut ; marge 0 respectée.
@@ -45,7 +47,7 @@ test("offre d'achat : la lettre porte le prix, la durée, les conditions et la j
   const est = { valeur_min: 170000, valeur_med: 200000, valeur_max: 240000, etat_decote_pct: 20 };
   const ch = O.chaine(est, { base: { med: 250000 } }), o = { acquereur: "DUPONT <Marie>", pret: 150000, pretDuree: 20, travaux: 10000, validite: 8, conditions: { diagnostics: true, bornage: true }, conditionsLibres: "Visite d'un artisan\n" };
   const r = O.calculer(ch.retenue, o), h = O.htmlOffre(o, { adresse: "1 rue de l'Essai", nature: "Maison" }, ch, r, { societe: "Société d'essai", date: new Date(2026, 11, 17) });
-  assert.match(h, /DUPONT &lt;Marie&gt;/); assert.match(h, /181 000 €/); assert.match(h, /8 jours/); assert.match(h, /25 décembre 2026/);
+  assert.match(h, /DUPONT &lt;Marie&gt;/); assert.match(h, /180 000 €/); assert.match(h, /<b>cent quatre-vingt mille euros<\/b>/); assert.match(h, /8 jours/); assert.match(h, /25 décembre 2026/);
   assert.match(h, /Obtention du ou des prêts/); assert.match(h, /diagnostics techniques/); assert.match(h, /Visite d&#39;un artisan/);
   assert.doesNotMatch(h, /Bornage contradictoire/);   // condition de terrain, le bien est une maison
   assert.match(h, /article 1589-1 du code civil/); assert.match(h, /Justification du prix/); assert.match(h, /État et vétusté du bien/); assert.match(h, /− 50 000 €/);
@@ -62,4 +64,31 @@ test("offre d'achat : bouton dans l'estimation, enregistrée avec l'étude, lisi
   assert.match(lire("netlify/functions/notion-save.mjs"), /offre: d0\.offre_achat/); assert.match(lire("netlify/functions/_etude_fields.mjs"), /offre_achat: ficheBien\.offre/);
   assert.match(lire("mobile.css"), /\.of-corps \.form-control\{font-size:16px;\}/);
   assert.doesNotMatch(lire("offre-achat.js"), /style="[^"]*"[^\n]*of-(bloc|champ)/);
+});
+
+test("offre d'achat : montant en toutes lettres", () => {
+  const cas = { 0: "zéro", 1: "un", 21: "vingt et un", 71: "soixante et onze", 80: "quatre-vingts", 81: "quatre-vingt-un", 91: "quatre-vingt-onze", 99: "quatre-vingt-dix-neuf",
+    100: "cent", 200: "deux cents", 201: "deux cent un", 1000: "mille", 1001: "mille un", 80000: "quatre-vingt mille", 200000: "deux cent mille",
+    147000: "cent quarante-sept mille", 154562: "cent cinquante-quatre mille cinq cent soixante-deux", 1000000: "un million", 2300000: "deux millions trois cent mille",
+    1999999: "un million neuf cent quatre-vingt-dix-neuf mille neuf cent quatre-vingt-dix-neuf" };
+  for (const [n, t] of Object.entries(cas)) assert.equal(O.enLettres(Number(n)), t, n);
+  assert.equal(O.eurosEnLettres(147000), "cent quarante-sept mille euros"); assert.equal(O.eurosEnLettres(2000000), "deux millions d'euros"); assert.equal(O.eurosEnLettres(1), "un euro");
+});
+
+test("offre d'achat : la justification tombe juste, sans marge fantôme, et le titre cite toutes les parcelles", () => {
+  const ch = O.chaine({ valeur_med: 154562, valeur_min: 131378, valeur_max: 185475 }, {});
+  const somme = (h) => h.match(/Justification du prix[\s\S]*?Prix offert/)[0];
+  // Marge à 0, prix saisi égal à la valeur : aucune ligne de marge.
+  const a = O.htmlOffre({ margePct: 0, prixSaisi: 154562 }, {}, ch, O.calculer(ch.retenue, { margePct: 0, prixSaisi: 154562 }), {});
+  assert.doesNotMatch(somme(a), /Marge|Arrondi|Ajustement/);
+  // Marge à 0, sans prix saisi : seul l'arrondi apparaît, et il explique l'écart.
+  const b = O.htmlOffre({ margePct: 0 }, {}, ch, O.calculer(ch.retenue, { margePct: 0 }), {});
+  assert.match(somme(b), />Arrondi</); assert.match(somme(b), /− 562 €/); assert.doesNotMatch(somme(b), /Marge/);
+  const c = O.htmlOffre({}, {}, ch, O.calculer(ch.retenue, {}), {});
+  assert.match(somme(c), /Marge de négociation \(5 %\) et arrondi/); assert.match(somme(c), /− 8 562 €/);
+  const t = O.htmlOffre({}, { nature: "Terrain à bâtir", adresse: "Parcelles 0K 2185, 0K 2186 — Rivière-Salée (97215)", parcelles: "0K 2185, 0K 2186 — Rivière-Salée" }, ch, O.calculer(ch.retenue, {}), {});
+  assert.match(t, /Terrain à bâtir — Parcelles 0K 2185, 0K 2186 — Rivière-Salée \(97215\)<\/p>/);
+  const u = O.htmlOffre({}, { nature: "Maison", adresse: "1 rue de l'Essai", parcelles: "AB 12, AB 13 — Ville" }, ch, O.calculer(ch.retenue, {}), {});
+  assert.match(u, /Maison — 1 rue de l&#39;Essai — parcelles AB 12, AB 13 — Ville<\/p>/);
+  assert.match(lire("offre-achat.js"), /financeSaisi === 'apport'/);
 });

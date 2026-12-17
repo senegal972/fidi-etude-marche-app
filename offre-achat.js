@@ -24,6 +24,37 @@
   var signe = function (n) { return (n < 0 ? '− ' : '+ ') + euro(Math.abs(n)); };
   var pct1 = function (n) { return (Math.round(n * 10) / 10).toLocaleString('fr-FR') + ' %'; };
 
+  // Montant en toutes lettres (entier, jusqu'aux milliards) : « cent quarante-sept mille ».
+  var UNITES = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf', 'dix', 'onze', 'douze', 'treize', 'quatorze', 'quinze', 'seize'];
+  var DIZAINES = ['', 'dix', 'vingt', 'trente', 'quarante', 'cinquante', 'soixante', 'soixante', 'quatre-vingt', 'quatre-vingt'];
+  function sous100(n) {
+    if (n < 17) return UNITES[n];
+    if (n < 20) return 'dix-' + UNITES[n - 10];
+    var d = Math.floor(n / 10), u = n % 10;
+    if (d === 7 || d === 9) return DIZAINES[d] + (d === 7 && u === 1 ? ' et ' : '-') + sous100(10 + u);
+    if (u === 0) return DIZAINES[d] + (d === 8 ? 's' : '');
+    return DIZAINES[d] + (u === 1 && d !== 8 ? ' et un' : '-' + UNITES[u]);
+  }
+  function sous1000(n) {
+    var c = Math.floor(n / 100), r = n % 100;
+    if (!c) return sous100(r);
+    return (c > 1 ? UNITES[c] + ' ' : '') + 'cent' + (c > 1 && !r ? 's' : '') + (r ? ' ' + sous100(r) : '');
+  }
+  function enLettres(n) {
+    n = Math.round(Math.abs(Number(n) || 0));
+    if (n > 999999999999) return '';
+    if (!n) return 'zéro';
+    var t = [], mds = Math.floor(n / 1e9), mns = Math.floor(n / 1e6) % 1000, mil = Math.floor(n / 1000) % 1000, r = n % 1000;
+    if (mds) t.push(sous1000(mds) + ' milliard' + (mds > 1 ? 's' : ''));
+    if (mns) t.push(sous1000(mns) + ' million' + (mns > 1 ? 's' : ''));
+    // « mille » est invariable et fait tomber le s de « cents » et de « quatre-vingts ».
+    if (mil) t.push(mil === 1 ? 'mille' : sous1000(mil).replace(/(cent|vingt)s$/, '$1') + ' mille');
+    if (r) t.push(sous1000(r));
+    return t.join(' ');
+  }
+  // « euros », avec « d'euros » après un compte rond de millions ou de milliards.
+  function eurosEnLettres(n) { var l = enLettres(n); return l ? l + (/(million|milliard)s?$/.test(l) ? ' d\'euros' : (Math.round(n) === 1 ? ' euro' : ' euros')) : ''; }
+
   // ─── Calcul (pur, testé) ────────────────────────────────────────────────────────────────────────────────────────────────
   // Ce qui a établi la valeur : valeur de départ, puis chaque ajustement dans l'ordre où l'étude l'applique.
   // est : __fidiData.estimation ; ctx : { base:{ min, med, max } (valeur avant tout ajustement), ruine:{ mode, surf, applied } }.
@@ -72,7 +103,7 @@
     var charges = travaux + autres.reduce(function (t, a) { return t + a.eur; }, 0);
     var marge = r.margePct === '' || r.margePct == null ? MARGE_DEFAUT : Math.max(0, Math.min(40, nombre(r.margePct)));
     var pas = nombre(r.arrondi) > 0 ? nombre(r.arrondi) : (med >= 100000 ? 1000 : 500);
-    var arr = function (x) { return Math.max(0, Math.round(x / pas) * pas); };
+    var arr = function (x) { return Math.max(0, Math.floor((x + 0.0001) / pas) * pas); };   // vers le bas : jamais au-dessus de la valeur
     var plafond = arr(med - charges), ouverture = arr((med - charges) * (1 - marge / 100));
     var saisi = nombre(r.prixSaisi), offre = saisi > 0 ? Math.round(saisi) : ouverture, demande = nombre(r.prixDemande);
     var alertes = [];
@@ -81,7 +112,7 @@
     if (offre > plafond && plafond > 0) alertes.push('L\'offre dépasse le prix maximal conseillé (' + euro(plafond) + ') : elle se situe au-dessus de la valeur retenue, déduction faite de vos charges.');
     if (demande > 0 && offre > demande) alertes.push('L\'offre dépasse le prix demandé par le vendeur (' + euro(demande) + ').');
     if (demande > 0 && offre > 0 && offre < demande * 0.8) alertes.push('L\'offre est inférieure de plus de 20 % au prix demandé : elle gagne à être accompagnée de la justification du prix.');
-    return { valeur: med, travaux: travaux, autres: autres, charges: charges, margePct: marge, plafond: plafond, ouverture: ouverture,
+    return { valeur: med, travaux: travaux, autres: autres, charges: charges, net: Math.max(0, Math.round(med - charges)), margePct: marge, plafond: plafond, ouverture: ouverture,
       objectif: arr((plafond + ouverture) / 2), offre: offre, saisi: saisi > 0, demande: demande,
       ecartDemandePct: demande > 0 && offre > 0 ? Math.round((offre / demande - 1) * 1000) / 10 : null,
       ecartValeurPct: med > 0 && offre > 0 ? Math.round((offre / med - 1) * 1000) / 10 : null, alertes: alertes };
@@ -106,7 +137,7 @@
     var titre = function (t) { return '<h2 style="font-size:12pt;color:#1a3a6e;border-bottom:1.5px solid #2652a0;padding-bottom:2px;margin:14px 0 6px;">' + t + '</h2>'; };
     var html = '<div class="offre-doc" style="font-family:Arial,Helvetica,sans-serif;font-size:10.5pt;color:#1f2a3a;line-height:1.45;">' +
       '<h1 style="font-size:17pt;color:#1a3a6e;text-align:center;margin:0 0 2px;">Offre d\'achat</h1>' +
-      '<p style="text-align:center;color:#5b6573;margin:0 0 12px;font-size:9.5pt;">' + h(b.nature ? b.nature + ' — ' : '') + h(b.adresse || '') + '</p>' +
+      '<p style="text-align:center;color:#5b6573;margin:0 0 12px;font-size:9.5pt;">' + h([b.nature, b.adresse, b.parcelles && String(b.adresse || '').indexOf('Parcelle') !== 0 ? 'parcelle' + (b.parcelles.split(',').length > 1 ? 's ' : ' ') + b.parcelles : ''].filter(Boolean).join(' — ')) + '</p>' +
       titre('Les parties') + '<table style="border-collapse:collapse;">' +
         ligne('Acquéreur', (h(o.acquereur) || vide) + (o.acquereurAdresse ? '<br>' + h(o.acquereurAdresse) : '')) +
         ligne('Destinataire', (h(o.vendeur) || vide) + (o.vendeurQualite ? ' — ' + h(o.vendeurQualite) : '')) + '</table>' +
@@ -116,7 +147,7 @@
       titre('Le prix offert') +
       '<p style="margin:0 0 4px;">L\'acquéreur offre d\'acquérir le bien désigné ci-dessus, libre de toute occupation sauf mention contraire, au prix net vendeur de :</p>' +
       '<p style="font-size:15pt;font-weight:700;color:#1a3a6e;text-align:center;margin:6px 0;">' + euro(r.offre) + '</p>' +
-      '<p style="margin:0 0 4px;">soit en toutes lettres : ' + vide + vide + ' euros. Les frais d\'acte et droits de mutation sont à la charge de l\'acquéreur' + (o.honoraires ? ' ; honoraires de négociation : ' + h(o.honoraires) : '') + '.</p>' +
+      '<p style="margin:0 0 4px;">soit en toutes lettres : ' + (eurosEnLettres(r.offre) ? '<b>' + h(eurosEnLettres(r.offre)) + '</b>' : vide + vide + ' euros') + '. Les frais d\'acte et droits de mutation sont à la charge de l\'acquéreur' + (o.honoraires ? ' ; honoraires de négociation : ' + h(o.honoraires) : '') + '.</p>' +
       titre('Le financement') +
       (pret > 0
         ? '<p style="margin:0;">Apport personnel : <b>' + euro(apport || Math.max(0, r.offre - pret)) + '</b>. Prêt(s) sollicité(s) : <b>' + euro(pret) + '</b>' +
@@ -143,7 +174,7 @@
         lg('Valeur vénale retenue', 'fourchette : ' + euro(ch.retenue.min) + ' à ' + euro(ch.retenue.max), euro(ch.retenue.med), true) +
         (r.travaux ? lg('Travaux à prévoir par l\'acquéreur', h(o.travauxDetail || ''), signe(-r.travaux)) : '') +
         r.autres.map(function (a) { return lg(h(a.nom || 'Autre charge'), '', signe(-a.eur)); }).join('') +
-        (r.plafond !== r.offre ? lg('Marge de négociation et arrondi', '', signe(r.offre - r.plafond)) : '') +
+        (r.offre !== r.net ? lg(r.saisi ? 'Ajustement retenu par l\'acquéreur' : (r.margePct > 0 ? 'Marge de négociation (' + pct1(r.margePct) + ') et arrondi' : 'Arrondi'), '', signe(r.offre - r.net)) : '') +
         lg('Prix offert', '', euro(r.offre), true) + '</table>' +
         '<p style="margin:4px 0 0;font-size:8.5pt;color:#6a7385;">Valeurs indicatives tirées des ventes enregistrées et des caractéristiques relevées ; elles ne constituent pas une expertise.</p>';
     }
@@ -155,7 +186,7 @@
     return html;
   }
 
-  var api = { MARGE_DEFAUT: MARGE_DEFAUT, VALIDITE_DEFAUT: VALIDITE_DEFAUT, CONDITIONS: CONDITIONS, chaine: chaine, calculer: calculer, htmlOffre: htmlOffre, conditionsRetenues: conditionsRetenues };
+  var api = { enLettres: enLettres, eurosEnLettres: eurosEnLettres, MARGE_DEFAUT: MARGE_DEFAUT, VALIDITE_DEFAUT: VALIDITE_DEFAUT, CONDITIONS: CONDITIONS, chaine: chaine, calculer: calculer, htmlOffre: htmlOffre, conditionsRetenues: conditionsRetenues };
   window.FidiOffre = api;
   if (!document) return;
 
@@ -181,7 +212,10 @@
     try { s = terrain && typeof window.terrainTotalSurface === 'function' ? nombre(window.terrainTotalSurface()) : nombre(d.surface || d.estimation.surface); } catch (e) { s = nombre(d.estimation.surface); }
     var sel = $('selectType'), nature = '';
     try { nature = sel && sel.selectedOptions[0] ? sel.selectedOptions[0].textContent.trim() : ''; } catch (e2) {}
-    return { adresse: loc.label || [loc.city, loc.postcode].filter(Boolean).join(' '), nature: nature || (terrain ? 'Terrain' : ''), terrain: terrain,
+    var adresse = loc.label || [loc.city, loc.postcode].filter(Boolean).join(' ');
+    // Étude lancée par référence cadastrale : le libellé ne cite que la première parcelle ; l'offre les cite toutes.
+    if (/^Parcelle /i.test(adresse) && refs.length > 1) adresse = 'Parcelles ' + refs.join(', ') + (loc.city ? ' — ' + loc.city + (loc.postcode ? ' (' + loc.postcode + ')' : '') : '');
+    return { adresse: adresse, nature: nature || (terrain ? 'Terrain' : ''), terrain: terrain,
       parcelles: refs.length ? refs.join(', ') + (loc.city ? ' — ' + loc.city : '') : '', surface: s > 0 ? Math.round(s).toLocaleString('fr-FR') + ' m²' + (terrain ? ' de terrain' : '') : '' };
   }
   function offre() {
@@ -227,7 +261,7 @@
       '<section class="of-bloc"><h6><i class="bi bi-people me-1"></i>Les parties</h6><div class="of-deux">' + champ('acquereur', 'Acquéreur (nom, prénom ou société)', o.acquereur) + champ('acquereurAdresse', 'Adresse de l\'acquéreur', o.acquereurAdresse) + '</div>' +
         '<div class="of-deux">' + champ('vendeur', 'Destinataire de l\'offre (vendeur ou son mandataire)', o.vendeur) + champ('vendeurQualite', 'Qualité (propriétaire, agence, notaire…)', o.vendeurQualite) + '</div></section>' +
       '<section class="of-bloc"><h6><i class="bi bi-bank me-1"></i>Financement</h6><div class="of-quatre">' + champ('apport', 'Apport (€)', o.apport, N) + champ('pret', 'Prêt (€)', o.pret, N) + champ('pretDuree', 'Durée (ans)', o.pretDuree, N) + champ('pretTaux', 'Taux maximal (%)', o.pretTaux, N) + '</div>' +
-        '<p class="of-aide">Sans montant de prêt, la lettre indique un achat sans recours à un prêt.</p></section>' +
+        '<p class="of-aide" id="ofFinance" role="status">Saisissez l\'apport : le prêt est calculé d\'office (offre − apport), et inversement. Sans prêt, la lettre indique un achat sans recours à un prêt.</p></section>' +
       '<section class="of-bloc"><h6><i class="bi bi-shield-check me-1"></i>Conditions de l\'offre</h6><div class="of-conds">' +
         CONDITIONS.filter(function (x) { return !x.auto && (!x.terrain || terrain); }).map(function (x) {
           var coche = c[x.cle] == null ? !!x.defaut : !!c[x.cle];
@@ -247,6 +281,16 @@
   }
   function maj(el) {
     var o = lire(el), ch = chaine(estimation(), contexte()), r = calculer(ch.retenue, o);
+    // Financement : le montant saisi en dernier (apport ou prêt) commande l'autre, qui suit le prix de l'offre.
+    var cA = el.querySelector('[data-of="apport"]'), cP = el.querySelector('[data-of="pret"]'), fin = $('ofFinance');
+    if (cA && cP && r.offre > 0) {
+      if (o.financeSaisi === 'apport' && cA.value !== '') { cP.value = Math.max(0, r.offre - nombre(cA.value)); o.pret = cP.value; }
+      else if (o.financeSaisi === 'pret' && cP.value !== '') { cA.value = Math.max(0, r.offre - nombre(cP.value)); o.apport = cA.value; }
+      if (fin && (cA.value !== '' || cP.value !== '')) {
+        var tot = nombre(cA.value) + nombre(cP.value);
+        fin.textContent = 'Apport ' + euro(nombre(cA.value)) + ' + prêt ' + euro(nombre(cP.value)) + ' = ' + euro(tot) + (tot === r.offre ? ', soit le prix de l\'offre.' : ' pour une offre de ' + euro(r.offre) + ' : ' + (tot > r.offre ? 'le financement dépasse le prix.' : 'il manque ' + euro(r.offre - tot) + '.')) + (nombre(cP.value) > 0 ? '' : ' Achat sans recours à un prêt.');
+      }
+    }
     $('ofChaine').innerHTML = htmlChaine(ch);
     $('ofResultat').innerHTML = '<div class="of-trois"><div><span>Offre d\'ouverture</span><b>' + euro(r.ouverture) + '</b></div><div><span>Objectif</span><b>' + euro(r.objectif) + '</b></div><div><span>Prix maximal conseillé</span><b>' + euro(r.plafond) + '</b></div></div>' +
       (r.charges ? '<p class="of-aide">Valeur retenue ' + euro(r.valeur) + ' − charges à votre compte ' + euro(r.charges) + ' = ' + euro(r.plafond) + ' ; marge de ' + pct1(r.margePct) + ' pour l\'ouverture.</p>' : '') +
@@ -289,7 +333,11 @@
         '<button type="button" class="btn btn-primary" data-of-act="imprimer"><i class="bi bi-printer me-1"></i>Préparer la lettre d\'offre</button></div></div>' +
       '</div></div></div>';
     var el = $('offreModal');
-    el.addEventListener('input', function () { maj(el); });
+    el.addEventListener('input', function (ev) {
+      var k = ev.target.getAttribute && ev.target.getAttribute('data-of');
+      if (k === 'apport' || k === 'pret') offre().financeSaisi = ev.target.value === '' ? '' : k;
+      maj(el);
+    });
     el.addEventListener('change', function () { maj(el); });
     el.addEventListener('click', function (ev) {
       var b = ev.target.closest ? ev.target.closest('[data-of-act]') : null; if (!b) return;
