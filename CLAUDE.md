@@ -236,6 +236,22 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   parcelle). Surface saisie ≠ cadastre : `#estEcartSurface` + `estRetenirCadastre()`. `renderEstCards` (tuiles seules, `fidiMajTuiles`) : la tuile du
   bien analysé affiche la valeur retenue de la carte (`__fidiData.estimation`). Tests : `tests/contraintes-valeur.test.mjs`.
 
+### Offre d'achat — `offre-achat.js` / `offre-achat.css` (`FidiOffre`)
+- Bouton `#btnOffreAchat` de la carte « Estimation vénale » → `ouvrir()` : fenêtre `#offreModal`. **L'offre ne modifie jamais l'estimation** : elle la lit
+  (`estimation()` = bornes affichées dans la carte + `__fidiData.estimation`, `contexte()` = `__estBase`, `__ruineLast`).
+- `chaine(est, ctx)` (pur, testé) : valeur de départ (`__estBase`, sinon reconstituée en remontant les ajustements) puis une étape par ajustement, dans
+  l'ordre de l'étude — état (`etat_decote_pct`) ou ruine (`ruine_delta`), valorisation, contraintes — ; `ecart` = ce que la chaîne n'explique pas
+  (valeur modifiée à la main), affiché, jamais masqué. **Tout nouvel ajustement de l'estimation ajoute son étape ici.**
+- `calculer(retenue, reglages)` (pur) : prix maximal conseillé = valeur retenue − travaux − autres charges ; offre d'ouverture = − marge (`MARGE_DEFAUT`
+  5 %, **hypothèse, aucun barème**) ; un prix saisi prime ; les dépassements sont signalés, jamais bloqués.
+- `htmlOffre(offre, bien, chaine, resultat, { societe, date })` (pur, styles en ligne aux teintes de référence, passé à `Marque.recolorer`) : parties, bien,
+  prix, financement, conditions (`CONDITIONS`, celles de terrain seulement pour un terrain), validité (`VALIDITE_DEFAUT` 10 jours), justification du
+  prix (case « Joindre »), signatures, rappel de l'article 1589-1 du code civil (aucun versement) et réserve « ne remplace pas le conseil d'un notaire ».
+  Le montant en lettres est laissé à écrire à la main. Ouvert dans un nouvel onglet avec un bouton d'impression.
+- Données : `__fidiData.offre_achat` (réglages + `resultat`), gardées dans le JSON « Fiche du bien » (`notion-save` → `offre`, `_etude_fields` →
+  `offre_achat`) ; rappel `#offreResume` (`majRappel()`, appelé à la réouverture et à une nouvelle analyse). Non fait : envoi par e-mail, signature
+  électronique, offre reprise dans le rapport A4. Tests : `tests/offre-achat.test.mjs`.
+
 ### Secteurs du PPRN — `secteurs.js` (`FidiSecteurs`)
 - Contours du zonage réglementaire du PPRN de Martinique par le **WFS** de `mapserv.pprn972.fr` (couche `zone_reglementaire`, appel direct,
   CORS ouvert). Le service ne rend **aucun attribut** et seulement de l'UTM 20 : une requête par code (`urlPprn`, filtre `ZonageRegl` +

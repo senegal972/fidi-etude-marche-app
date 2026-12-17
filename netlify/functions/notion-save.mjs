@@ -103,8 +103,10 @@ export const handler = async (event) => {
       const d0 = (b.data && b.data.data) || {};
       const fiche = { fiche: d0.fiche_bien || null, valorisation: (d0.estimation && d0.estimation.valorisation) || null,
         // Impact des contraintes sur la valeur (contraintes-valeur.js) : résultat avant / après et réglages de l'utilisateur.
-        contraintes: (d0.estimation && d0.estimation.contraintes) || null, contraintes_reglages: d0.contraintes_valeur || null };
-      const json = fiche.fiche || fiche.valorisation || fiche.contraintes || fiche.contraintes_reglages ? JSON.stringify(fiche) : "";
+        contraintes: (d0.estimation && d0.estimation.contraintes) || null, contraintes_reglages: d0.contraintes_valeur || null,
+        // Offre d'achat préparée depuis l'estimation (offre-achat.js).
+        offre: d0.offre_achat || null };
+      const json = fiche.fiche || fiche.valorisation || fiche.contraintes || fiche.contraintes_reglages || fiche.offre ? JSON.stringify(fiche) : "";
       if (json.length < 150000 && await ensureProperty(DB.etude, "Fiche du bien", { rich_text: {} })) props["Fiche du bien"] = bigText(json);
     } catch (_) { /* best-effort */ }
   }

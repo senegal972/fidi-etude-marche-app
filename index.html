@@ -33,6 +33,7 @@
 <link href="/etude-actions.css" rel="stylesheet"/>
 <link href="/valorisation.css" rel="stylesheet"/>
 <link href="/contraintes-valeur.css" rel="stylesheet"/>
+<link href="/offre-achat.css" rel="stylesheet"/>
 <link href="/mes-documents.css" rel="stylesheet"/>
 <link href="/assistance.css" rel="stylesheet"/>
 <link href="/zonages.css" rel="stylesheet"/>
@@ -1000,6 +1001,9 @@ body.map-fs-on{overflow:hidden;}
             <button type="button" class="btn btn-sm btn-light" style="font-weight:600;" onclick="etatOpen()" title="Décote d'état / vétusté (grille d'expertise) — bâti sans démolition">
               <i class="bi bi-clipboard2-check me-1"></i>État &amp; vétusté du bien…
             </button>
+            <button type="button" class="btn btn-sm btn-light of-bouton" id="btnOffreAchat" onclick="FidiOffre.ouvrir()" title="Chiffrer une offre d'achat à partir de la valeur retenue, de ses plus-values et moins-values, des travaux et d'une marge de négociation, puis préparer la lettre d'offre">
+              <i class="bi bi-envelope-paper me-1"></i>Faire une offre d'achat…
+            </button>
             <button type="button" class="btn btn-sm btn-warning" style="font-weight:600;" onclick="recapEtudeOpen()" title="Générer un récapitulatif A4 (synthèse, estimation, transactions, constructibilité, carte) à envoyer / imprimer">
               <i class="bi bi-file-earmark-text me-1"></i>Récapitulatif de l'étude (A4)
             </button>
@@ -1011,6 +1015,7 @@ body.map-fs-on{overflow:hidden;}
           <div id="ruinePanel" class="mt-2 d-none" style="clear:both;"></div>
           <div id="etatPanel" class="mt-2 d-none" style="clear:both;"></div>
           <div id="valoResume" class="valo-resume mt-2 d-none"></div>
+          <div id="offreResume" class="of-rappel mt-2 d-none np" role="status"></div>
           <div id="estEcartSurface" class="ctr-ecart mt-2 d-none"></div>
           <div id="contraintesPanel" class="ctr-panneau mt-2 d-none" data-flag="estimation"></div>
         </div>
@@ -2733,6 +2738,7 @@ async function reopenEtude(ref, fourni){
     try { rehydrateTerrainParcelles(d); renderSearchParcelles(); } catch(e){}
     // Fiche descriptive du bien et valorisation enregistrées avec l'étude (valorisation.js).
     try { if(window.FidiValorisation) FidiValorisation.restaurer(); } catch(e){}
+    try { if(window.FidiOffre) FidiOffre.majRappel(); } catch(e){}
     // Impact des contraintes (PPRN, autres) enregistré avec l'étude : l'avant / après reprend sa place.
     try { if(window.FidiContraintes) FidiContraintes.restaurer(); } catch(e){}
     document.getElementById('results-panel').classList.remove('d-none');
@@ -3201,6 +3207,7 @@ function renderResults(d){
   // Estimation
   try { ruineReset(); } catch(e){}  // réinitialise le bâti-ruine à chaque nouvelle analyse
   try { if(window.FidiValorisation) FidiValorisation.reinitialiser(); } catch(e){} // la valorisation ne suit pas d'une étude à l'autre
+  try { if(window.FidiOffre) FidiOffre.majRappel(); } catch(e){}
   try { if(window.FidiContraintes) FidiContraintes.reinitialiser(); } catch(e){}   // ni l'impact des contraintes
   window.__fidiImplantation = null;                                                // le potentiel de l'étude précédente ne vaut plus
   window.__estTerrainAuto = false; window.__estTerrainCle = '';                     // valeur du terrain reportée d'office (surface du cadastre)
@@ -6753,6 +6760,7 @@ function copyShareUrl(){
 <script src="/secteurs.js" defer></script>
 <script src="/valorisation.js" defer></script>
 <script src="/contraintes-valeur.js" defer></script>
+<script src="/offre-achat.js" defer></script>
 <script src="/mes-documents.js" defer></script>
 <script src="/assistance.js" defer></script>
 <script src="/presentation.js" defer></script>

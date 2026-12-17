@@ -319,6 +319,7 @@ export function propsToEtude(p, anneeRows) {
   const data = {
     ...(ficheBien && ficheBien.fiche ? { fiche_bien: ficheBien.fiche } : {}),
     ...(ficheBien && ficheBien.contraintes_reglages ? { contraintes_valeur: ficheBien.contraintes_reglages } : {}),
+    ...(ficheBien && ficheBien.offre ? { offre_achat: ficheBien.offre } : {}),
     localisation,
     commune_info,
     dvf_annees,

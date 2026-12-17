@@ -1,0 +1,39 @@
+/* « Faire une offre d'achat » : fenêtre ouverte depuis la carte « Estimation vénale du bien ». Logique : offre-achat.js. */
+.of-bouton{font-weight:600;}
+.of-rappel{font-size:.8rem;font-weight:600;color:#ffd54f;}
+.of-corps{background:#f4f6f9;}
+.of-grille{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.8rem;align-items:start;}
+.of-bloc{background:#fff;border:1px solid #dfe3e9;border-radius:12px;padding:.8rem .9rem;margin-bottom:.8rem;min-width:0;}
+.of-bloc h6{font-size:.92rem;font-weight:700;color:#1f2a3a;margin:0 0 .6rem;}
+.of-champ{display:flex;flex-direction:column;gap:.15rem;margin:0 0 .5rem;min-width:0;}
+.of-champ span{font-size:.72rem;font-weight:600;color:#5b6573;}
+.of-corps .form-control{font-size:.88rem;padding:.3rem .5rem;border-radius:8px;}
+.of-deux{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 .6rem;}
+.of-quatre{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0 .6rem;}
+.of-sous{font-size:.72rem;font-weight:600;color:#5b6573;margin:.2rem 0 .3rem;}
+.of-autre{display:grid;grid-template-columns:minmax(0,1fr) 110px auto;gap:.4rem;margin-bottom:.35rem;}
+.of-aide{font-size:.76rem;color:#5b6573;margin:.5rem 0 0;}
+.of-vide{font-size:.86rem;color:#5b6573;margin:0;}
+.of-chaine{list-style:none;margin:0;padding:0;}
+.of-etape{display:flex;justify-content:space-between;align-items:baseline;gap:.8rem;padding:.4rem 0;border-bottom:1px solid #eef0f3;font-size:.88rem;}
+.of-etape > div{min-width:0;}
+.of-etape small{display:block;font-size:.74rem;color:#6a7385;}
+.of-etape > span{font-weight:700;white-space:nowrap;}
+.of-moins > span{color:#b02a37;}
+.of-plus > span{color:#1c7a35;}
+.of-total{border-bottom:0;background:#eaf0f8;border-radius:8px;padding:.5rem .6rem;margin-top:.3rem;}
+.of-total > span{color:var(--fidi-blue,#1a3a6e);font-size:1rem;}
+.of-resultat{margin:.7rem 0 .6rem;}
+.of-trois{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.4rem;}
+.of-trois > div{background:#eaf0f8;border-radius:8px;padding:.4rem .5rem;text-align:center;min-width:0;}
+.of-trois span{display:block;font-size:.7rem;color:#5b6573;}
+.of-trois b{font-size:.98rem;color:var(--fidi-blue,#1a3a6e);white-space:nowrap;}
+.of-alerte{font-size:.8rem;color:#8a5a00;background:#fff6dc;border-radius:8px;padding:.35rem .5rem;margin:.4rem 0 0;}
+.of-conds{display:grid;gap:.3rem;margin-bottom:.6rem;}
+.of-case{display:flex;align-items:flex-start;gap:.45rem;margin:0;font-size:.86rem;cursor:pointer;}
+.of-case input{flex:0 0 auto;width:1.1rem;height:1.1rem;margin-top:.12rem;}
+.of-pied{display:flex;justify-content:space-between;align-items:center;gap:.6rem;flex-wrap:wrap;}
+.of-pied .of-total{background:none;padding:0;margin:0;font-size:.92rem;}
+.of-total-v{font-size:1.1rem;color:var(--fidi-blue,#1a3a6e);}
+.of-pied small{display:block;font-size:.74rem;color:#5b6573;}
+.of-boutons{display:flex;gap:.4rem;flex-wrap:wrap;}

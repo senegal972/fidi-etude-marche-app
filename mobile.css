@@ -366,3 +366,14 @@
   .ctr-pct,.ctr-nom{font-size:16px;}
   .ctr-actions{flex-direction:column;align-items:flex-start;}
 }
+
+/* Offre d'achat (offre-achat.js) : une colonne, champs à 16 px. */
+@media (max-width:768px){
+  .of-grille,.of-deux{grid-template-columns:minmax(0,1fr);}
+  .of-quatre{grid-template-columns:repeat(2,minmax(0,1fr));}
+  .of-corps .form-control{font-size:16px;}
+  .of-autre{grid-template-columns:minmax(0,1fr) 90px auto;}
+  .of-trois b{font-size:.84rem;}
+  .of-pied{flex-direction:column;align-items:stretch;}
+  .of-boutons .btn{flex:1 1 0;}
+}
