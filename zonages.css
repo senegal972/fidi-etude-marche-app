@@ -25,3 +25,13 @@
 .zn-regle{margin-top:.3rem;color:var(--fidi-blue,#0C447C);}
 .zn-source{margin-top:.3rem;font-size:.74rem;color:#5b6675;}
 .zn-reserves{margin:.6rem 0 0;padding-left:1.1rem;font-size:.76rem;color:#5b6675;}
+
+/* Cartes des zonages archéologiques (PDF de la DAC) */
+.zn-cartes{margin-top:.45rem;}
+.zn-cartes small{display:block;color:#5b6675;font-size:.76rem;}
+.zn-carte-ici{display:inline-block;padding:.35rem .7rem;border-radius:.4rem;background:var(--fidi-blue,#0C447C);color:#fff;font-weight:600;text-decoration:none;}
+.zn-carte-ici:hover,.zn-carte-ici:focus{color:#fff;text-decoration:underline;}
+.zn-cartes-titre{margin-top:.5rem;font-weight:600;font-size:.82rem;}
+.zn-cartes ul{margin:.2rem 0 0;padding-left:1.1rem;}
+.zn-cartes li{margin:.15rem 0;}
+.zn-cartes li small{display:inline;}

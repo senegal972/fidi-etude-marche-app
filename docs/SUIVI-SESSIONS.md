@@ -81,7 +81,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.72.0 | 2026-12-17 | Claude Code (cloud) | Avis rouvert depuis « Mes avis & versions » ou récupéré en ligne : complété depuis l'étude affichée (même étude, avis du compte) | `e66305e` |
 | 1.73.0 | 2026-12-17 | Claude Code (cloud) | Documents imprimés : carte des aléas telle qu'affichée à l'écran (vue, calques, contours, légende) dans le rapport A4, le récapitulatif et l'avis | `68616c9` |
 | 1.74.0 | 2026-12-17 | Claude Code (cloud) | Estimation vénale : bouton « Faire une offre d'achat » (chaîne de la valeur, charges, marge, lettre d'offre), gardée avec l'étude | `9bad7d5` |
-| 1.74.1 | 2026-12-17 | Claude Code (cloud) | Offre d'achat : montant en lettres, toutes les parcelles dans le titre, justification sans marge fantôme (arrondi vers le bas), prêt calculé depuis l'apport | (ce commit) |
+| 1.74.1 | 2026-12-17 | Claude Code (cloud) | Offre d'achat : montant en lettres, toutes les parcelles dans le titre, justification sans marge fantôme (arrondi vers le bas), prêt calculé depuis l'apport | `ea758af` |
+| 1.75.0 | 2026-12-27 | Claude Code (cloud) | Archéologie (Martinique) : cartes PDF de la DAC ouvertes depuis la rubrique des zonages, les cinq communes listées | (ce commit) |
 
 ## État des branches au 2026-11-16
 

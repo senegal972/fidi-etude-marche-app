@@ -285,6 +285,10 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   d'impression `zonages`). **Terrain de plusieurs parcelles** : `terrainComplet(principale, __extraParcFeatures)` réunit les contours en un seul envoi ; `refreshExtraParcellesUI` relance le contrôle, le relevé gardé porte `parcelles` et `sans_contour` (`portee(r)`). Non fait : le
   relevé n'est pas enregistré dans Notion (il est refait à la réouverture) ; atlas des patrimoines et recueils des actes non dépouillés.
   Tests : `tests/zonages.test.mjs`.
+- **Cartes archéologiques en PDF** (1.75.0) : en Martinique, chaque commune du catalogue porte `fichier` = le PDF publié sur la page de la DAC (l'arrêté suivi
+  de ses cartes ; il n'existe pas de fichier « carte » séparé). `controler` rend `z.cartes = [{ insee, commune, arrete, url, ici }]` — la commune du terrain
+  d'abord, les autres ensuite, **y compris quand la commune n'a pas d'arrêté** ; `cartesHtml(z)` (écran) et une ligne du rapport A4. Cinq communes à ce jour :
+  à chaque mise à jour du catalogue, relire la page de la DAC (un nouvel arrêté = une ligne et son `fichier`). Guadeloupe, Saint-Martin, Guyane : pas de fichier relevé.
 
 ### Carte interactive des aléas (PPRN Martinique) — `carte-aleas.js` / `carte-aleas.css` (`FidiCarteAleas`)
 - `renderAleasMq` (index.html) pose `#aleasCarte` et `#aleasLegende` dans `#aleasPprWrap` puis appelle `monter(conteneur, { lat, lon, legende })` :

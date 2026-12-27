@@ -38,17 +38,18 @@ export const LARGEUR_50_PAS_M = 81.2; // bande calculée depuis la limite terre-
 export const MARGE_RECHERCHE_M = 150;
 
 // Archéologie : arrêtés préfectoraux par commune (code INSEE). carte : "numerique" (couche interrogeable) ou "pdf" (à lire).
+// fichier : le PDF publié par la DAC — l'arrêté suivi de ses cartes.
 export const ARCHEO = {
   "972": {
     page: "https://www.culture.gouv.fr/regions/dac-martinique/disciplines-et-secteurs/archeologie/protection-et-conservation/zonages-archeologiques",
     autorite: "DAC Martinique",
     sans_arrete: "Aucun arrêté de zonage archéologique publié par la DAC pour cette commune : droit commun (code du patrimoine, art. R.523-4). À confirmer auprès de la DAC.",
     communes: {
-      "97225": { nom: "Saint-Pierre", arrete: "n° 08-01981 du 20 juin 2008", regle: "18 zones ; toutes les demandes situées dans les zones, sans seuil", carte: "pdf" },
-      "97231": { nom: "Les Trois-Îlets", arrete: "n° 2014183-0008 du 2 juillet 2014", regle: "zone A : toutes demandes ; zone B : terrain de plus de 3 000 m²", carte: "pdf" },
-      "97209": { nom: "Fort-de-France", arrete: "n° 2015-97209-ZPPA du 16 décembre 2015", regle: "zone A : toutes demandes ; zone B : plus de 1 000 m²", carte: "pdf" },
-      "97234": { nom: "Bellefontaine", arrete: "n° 2016-97234-ZPPA du 8 septembre 2016", regle: "16 zones ; tous projets, quelles que soient la surface et la profondeur", carte: "pdf" },
-      "97202": { nom: "Les Anses-d'Arlet", arrete: "n° 2017-97202-ZPPA du 12 juillet 2017", regle: "zones ; tous projets, quelles que soient la surface et la profondeur", carte: "pdf" },
+      "97225": { nom: "Saint-Pierre", arrete: "n° 08-01981 du 20 juin 2008", regle: "18 zones ; toutes les demandes situées dans les zones, sans seuil", carte: "pdf", fichier: "https://www.culture.gouv.fr/mc/content/download/99676/file/Arrete%20zonage%20Saint-Pierre.pdf?inLanguage=fre-FR&version=1" },
+      "97231": { nom: "Les Trois-Îlets", arrete: "n° 2014183-0008 du 2 juillet 2014", regle: "zone A : toutes demandes ; zone B : terrain de plus de 3 000 m²", carte: "pdf", fichier: "https://www.culture.gouv.fr/mc/content/download/99677/file/Arr%C3%AAt%C3%A9%20zonage%20Trois-Ilets.pdf?inLanguage=fre-FR&version=1" },
+      "97209": { nom: "Fort-de-France", arrete: "n° 2015-97209-ZPPA du 16 décembre 2015", regle: "zone A : toutes demandes ; zone B : plus de 1 000 m²", carte: "pdf", fichier: "https://www.culture.gouv.fr/mc/content/download/131870/file/Arr%C3%AAt%C3%A9%20ZPPA%20FortdeFrance.pdf?inLanguage=fre-FR&version=4" },
+      "97234": { nom: "Bellefontaine", arrete: "n° 2016-97234-ZPPA du 8 septembre 2016", regle: "16 zones ; tous projets, quelles que soient la surface et la profondeur", carte: "pdf", fichier: "https://www.culture.gouv.fr/mc/content/download/148163/file/Arrete%20zonage%20Bellefontaine.pdf?inLanguage=fre-FR&version=1" },
+      "97202": { nom: "Les Anses-d'Arlet", arrete: "n° 2017-97202-ZPPA du 12 juillet 2017", regle: "zones ; tous projets, quelles que soient la surface et la profondeur", carte: "pdf", fichier: "https://www.culture.gouv.fr/mc/content/download/167358/file/Arr%C3%AAt%C3%A9%20n%C2%B0%202017-97202%20ZPPA%20Anses%20d%27Arlet.pdf?inLanguage=fre-FR&version=2" },
     },
   },
   "971": {

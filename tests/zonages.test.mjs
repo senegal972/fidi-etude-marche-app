@@ -99,6 +99,25 @@ test("archéologie en Martinique : arrêté existant, carte en PDF à lire", asy
   assert.equal(r.niveau, "conditions");
 });
 
+test("archéologie en Martinique : cartes en PDF de la DAC, celle de la commune d'abord, les cinq toujours proposées", async () => {
+  const r = await Z.controler({ terrain: carre(697300, 1623000), insee: "97234", commune: "Bellefontaine" }, lecture({}));
+  const c = z(r, "archeo").cartes;
+  assert.equal(c.length, 5); assert.equal(c[0].commune, "Bellefontaine"); assert.equal(c[0].ici, true);
+  assert.equal(c.filter((x) => x.ici).length, 1);
+  for (const x of c) { assert.match(x.url, /^https:\/\/www\.culture\.gouv\.fr\/mc\/content\/download\/\d+\/file\/[^ "<>]+\.pdf\?/); assert.ok(x.arrete); }
+  assert.match(z(r, "archeo").details[1], /Carte publiée en PDF, à la suite de l'arrêté/);
+  // Commune sans arrêté : aucune carte « ici », mais les cinq zonages de l'île restent accessibles.
+  const s = await Z.controler({ terrain: carre(697300, 1623000), insee: "97221", commune: "Rivière-Salée" }, lecture({}));
+  const cs = z(s, "archeo").cartes;
+  assert.equal(cs.length, 5); assert.equal(cs.filter((x) => x.ici).length, 0);
+  assert.deepEqual(cs.map((x) => x.commune), ["Bellefontaine", "Fort-de-France", "Les Anses-d'Arlet", "Les Trois-Îlets", "Saint-Pierre"]);
+  // Guadeloupe : pas de fichier par commune dans le catalogue → pas de liste.
+  const g = await Z.controler({ terrain: carre(660000, 1792500), insee: "97113" }, lecture({}));
+  assert.equal(z(g, "archeo").cartes, undefined);
+  const js = await (await import("node:fs/promises")).readFile(new URL("../zonages.js", import.meta.url), "utf8");
+  assert.match(js, /function cartesHtml\(z\)/); assert.match(js, /Ouvrir la carte de /);
+});
+
 test("archéologie en Guadeloupe et à Saint-Martin : carte numérique indicative, règle selon la commune", async () => {
   const G = [660000, 1792500], zone = { ok: true, features: [obj(carre(G[0], G[1], 40), { prot_objet: "Zone de forte sensibilité archéologique" })] };
   const dans = await Z.controler({ terrain: carre(G[0], G[1]), insee: "97113" }, lecture({ zppa_karugeo: zone }));

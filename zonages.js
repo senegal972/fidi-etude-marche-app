@@ -26,6 +26,7 @@
         '<td style="padding:1.6mm 2mm;border-bottom:.5pt solid #e2e7ef;width:40mm;vertical-align:top;color:' + c + ';font-weight:700;">' + esc(etatTexte(z)) + (mesure(z) ? '<div style="font-weight:400;color:#445;font-size:8pt;">' + esc(mesure(z)) + '</div>' : '') + '</td>' +
         '<td style="padding:1.6mm 2mm;border-bottom:.5pt solid #e2e7ef;vertical-align:top;font-size:8.5pt;">' + (z.details || []).map(esc).join('<br>') +
           (z.regle ? '<div style="margin-top:1mm;color:#1a3a6e;">' + esc(z.regle) + '</div>' : '') +
+          (z.cartes || []).filter(function (c) { return c.ici; }).map(function (c) { return '<div style="margin-top:1mm;">Carte du zonage de ' + esc(c.commune) + ' (PDF, ' + esc(z.autorite || 'DAC') + ') : <a href="' + esc(c.url) + '" style="color:#2652a0;word-break:break-all;">' + esc(c.url) + '</a></div>'; }).join('') +
           '<div style="margin-top:1mm;color:#6a7385;font-size:7.5pt;">Source : ' + esc(sourcesTexte(z) || '—') + '</div></td></tr>';
     }).join('');
     return '<div class="rpt-block rpt-sec"><h3>Zonages réglementaires du terrain</h3>' +
@@ -72,12 +73,27 @@
     try { if (window.FidiFlags && FidiFlags.apply) FidiFlags.apply(); } catch (e) {}
     return b;
   }
+  // Cartes en PDF (arrêté suivi de ses planches) : celle de la commune du terrain en bouton, les autres du territoire en liste.
+  function lienCarte(c, classe) {
+    return '<a' + (classe ? ' class="' + classe + '"' : '') + ' href="' + esc(c.url) + '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> ' +
+      esc(c.ici ? 'Ouvrir la carte de ' + c.commune + ' (PDF)' : c.commune) + '</a>';
+  }
+  function cartesHtml(z) {
+    var cs = z.cartes || []; if (!cs.length) return '';
+    var ici = cs.filter(function (c) { return c.ici; }), autres = cs.filter(function (c) { return !c.ici; });
+    return '<div class="zn-cartes">' +
+      ici.map(function (c) { return '<div>' + lienCarte(c, 'zn-carte-ici') + '<small>Arrêté ' + esc(c.arrete) + ', suivi de ses cartes. Le fichier est lourd : son ouverture peut prendre une minute.</small></div>'; }).join('') +
+      (autres.length ? '<div class="zn-cartes-titre">' + (ici.length ? 'Autres communes dotées d\'un zonage' : 'Communes dotées d\'un zonage — arrêté et cartes (PDF)') + '</div><ul>' +
+        autres.map(function (c) { return '<li>' + lienCarte(c) + ' <small>arrêté ' + esc(c.arrete) + '</small></li>'; }).join('') + '</ul>' : '') +
+      '</div>';
+  }
   function ligne(z) {
     return '<tr class="zn-' + esc(z.etat) + (z.niveau === 'bloquant' ? ' zn-bloquant' : '') + '"><th scope="row">' + esc(z.titre) + '</th>' +
       '<td class="zn-etat"><span class="zn-pastille">' + esc(etatTexte(z)) + '</span>' + (mesure(z) ? '<small>' + esc(mesure(z)) + '</small>' : '') + '</td>' +
       '<td class="zn-detail">' + (z.details || []).map(function (d) { return '<div>' + esc(d) + '</div>'; }).join('') +
         (z.regle ? '<div class="zn-regle">' + esc(z.regle) + '</div>' : '') +
-        (z.lien ? '<div><a href="' + esc(z.lien) + '" target="_blank" rel="noopener">Arrêtés et cartes — ' + esc(z.autorite || 'site officiel') + '</a></div>' : '') +
+        cartesHtml(z) +
+        (z.lien ? '<div><a href="' + esc(z.lien) + '" target="_blank" rel="noopener">' + (z.cartes && z.cartes.length ? 'Page officielle des zonages' : 'Arrêtés et cartes') + ' — ' + esc(z.autorite || 'site officiel') + '</a></div>' : '') +
         '<div class="zn-source">Source : ' + esc(sourcesTexte(z) || '—') + ' · catalogue vérifié le ' + esc(dateFr(((z.sources || [])[0] || {}).date)) + '</div></td></tr>';
   }
   function afficher(r) {
