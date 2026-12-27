@@ -35,3 +35,6 @@
 .zn-cartes ul{margin:.2rem 0 0;padding-left:1.1rem;}
 .zn-cartes li{margin:.15rem 0;}
 .zn-cartes li small{display:inline;}
+.zn-cartes-plus{margin-top:.5rem;}
+.zn-cartes-plus summary{cursor:pointer;font-weight:600;font-size:.82rem;}
+.zn-cartes-doc{margin-top:.4rem;}

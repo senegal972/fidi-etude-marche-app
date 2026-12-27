@@ -236,8 +236,11 @@ export async function controler({ terrain: geom, insee, commune }, lire, mainten
     const z = base("archeo"), ref = ARCHEO[territoire], code = String(insee || "");
     z.lien = ref.page; z.autorite = ref.autorite;
     // Cartes publiées en PDF (arrêté + planches) : celle de la commune du terrain d'abord, puis toutes les autres du territoire.
-    const cartes = Object.keys(ref.communes || {}).filter((k) => ref.communes[k].fichier).map((k) => ({ insee: k, commune: ref.communes[k].nom, arrete: ref.communes[k].arrete, url: ref.communes[k].fichier, ici: k === code }));
+    const cartes = Object.keys(ref.communes || {}).filter((k) => ref.communes[k].fichier)
+      .map((k) => ({ insee: k, commune: ref.communes[k].nom, arrete: ref.communes[k].arrete, url: ref.communes[k].fichier, arrete_url: ref.communes[k].fichier_arrete || "", ici: k === code }))
+      .concat(Object.keys(ref.fichiers || {}).map((k) => ({ insee: k, commune: ref.fichiers[k].nom, arrete: k === territoire ? ref.arrete || "" : "", url: ref.fichiers[k].url, arrete_url: "", ici: k === code || k === territoire })));
     if (cartes.length) z.cartes = cartes.filter((c) => c.ici).concat(cartes.filter((c) => !c.ici).sort((x, y) => x.commune.localeCompare(y.commune, "fr")));
+    if (ref.documents) z.documents = ref.documents;
     const enZone = (k) => { const fs = garde(terrain, lus[k].features); return fs.length ? { fs, m: mesure(terrain, couverture(terrain, fs.map((f) => f.geometry))) } : null; };
     if (territoire === "972" || territoire === "973") {
       const c = ref.communes[code];
@@ -251,7 +254,7 @@ export async function controler({ terrain: geom, insee, commune }, lire, mainten
         } else { z.etat = "arrete_carte"; z.niveau = REGLES.archeo.niveau; z.regle = REGLES.archeo.regle; z.details = ["Arrêté " + c.arrete + " : " + c.regle, "La carte numérique n'a pas pu être lue : situer le terrain sur la carte de l'arrêté."]; }
       } else {
         z.etat = "arrete_carte"; z.niveau = REGLES.archeo.niveau; z.regle = REGLES.archeo.regle; z.arrete = c.arrete;
-        z.details = ["Arrêté " + c.arrete + " : " + c.regle, c.fichier ? "Carte publiée en PDF, à la suite de l'arrêté : y situer le terrain." : "Carte publiée en PDF seulement : situer le terrain sur la carte de l'arrêté."];
+        z.details = ["Arrêté " + c.arrete + " : " + c.regle, c.fichier ? (c.fichier_arrete ? "Carte publiée en PDF, en annexe de l'arrêté : y situer le terrain." : "Carte publiée en PDF, à la suite de l'arrêté : y situer le terrain.") : "Carte publiée en PDF seulement : situer le terrain sur la carte de l'arrêté."];
         z.sources.push({ cle: "arretes", nom: ref.autorite, couche: "liste des arrêtés de zonage", etat: "lue", raison: "", date: VERIFIE_LE });
       }
     } else {

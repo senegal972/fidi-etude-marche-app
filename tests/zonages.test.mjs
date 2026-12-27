@@ -111,9 +111,21 @@ test("archéologie en Martinique : cartes en PDF de la DAC, celle de la commune 
   const cs = z(s, "archeo").cartes;
   assert.equal(cs.length, 5); assert.equal(cs.filter((x) => x.ici).length, 0);
   assert.deepEqual(cs.map((x) => x.commune), ["Bellefontaine", "Fort-de-France", "Les Anses-d'Arlet", "Les Trois-Îlets", "Saint-Pierre"]);
-  // Guadeloupe : pas de fichier par commune dans le catalogue → pas de liste.
+  // Guadeloupe : un PDF par commune (préfecture), 24 communes ; l'arrêté général pour les communes sans zonage.
   const g = await Z.controler({ terrain: carre(660000, 1792500), insee: "97113" }, lecture({}));
-  assert.equal(z(g, "archeo").cartes, undefined);
+  const cg = z(g, "archeo").cartes;
+  assert.equal(cg.length, 24); assert.equal(cg[0].commune, "Le Gosier"); assert.equal(cg[0].ici, true); assert.equal(cg.filter((x) => x.ici).length, 1);
+  for (const x of cg) assert.match(x.url, /^https:\/\/www\.guadeloupe\.gouv\.fr\/contenu\/telechargement\/\d+\/\d+\/file\/[^ "<>]+\.pdf$/);
+  assert.match(z(g, "archeo").documents[0].titre, /2004-361/);
+  const g0 = await Z.controler({ terrain: carre(660000, 1792500), insee: "97109" }, lecture({}));
+  assert.equal(z(g0, "archeo").cartes.filter((x) => x.ici).length, 0);
+  // Saint-Martin : un seul fichier, celui de la collectivité.
+  const sm = await Z.controler({ terrain: carre(660000, 1792500), insee: "97801" }, lecture({}));
+  assert.equal(z(sm, "archeo").cartes.length, 1); assert.equal(z(sm, "archeo").cartes[0].ici, true); assert.match(z(sm, "archeo").cartes[0].arrete, /2005-1719/);
+  // Guyane : carte en annexe (catalogue GéoGuyane), arrêté à part.
+  const gy = await Z.controler({ terrain: carre(350000, 545000), insee: "97302" }, lecture({}));
+  const cy = z(gy, "archeo").cartes;
+  assert.equal(cy.length, 2); assert.equal(cy[0].commune, "Cayenne"); assert.match(cy[0].url, /catalogue\.geoguyane\.fr.*Annexe1\.pdf$/); assert.match(cy[0].arrete_url, /2019-054_Arrete_ZPPA_Cayenne\.pdf$/);
   const js = await (await import("node:fs/promises")).readFile(new URL("../zonages.js", import.meta.url), "utf8");
   assert.match(js, /function cartesHtml\(z\)/); assert.match(js, /Ouvrir la carte de /);
 });

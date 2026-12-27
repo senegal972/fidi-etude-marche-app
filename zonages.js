@@ -78,13 +78,20 @@
     return '<a' + (classe ? ' class="' + classe + '"' : '') + ' href="' + esc(c.url) + '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> ' +
       esc(c.ici ? 'Ouvrir la carte de ' + c.commune + ' (PDF)' : c.commune) + '</a>';
   }
+  function lienArrete(c) { return c.arrete_url ? ' · <a href="' + esc(c.arrete_url) + '" target="_blank" rel="noopener">texte de l\'arrêté (PDF)</a>' : ''; }
   function cartesHtml(z) {
-    var cs = z.cartes || []; if (!cs.length) return '';
+    var cs = z.cartes || [], docs = z.documents || []; if (!cs.length && !docs.length) return '';
     var ici = cs.filter(function (c) { return c.ici; }), autres = cs.filter(function (c) { return !c.ici; });
+    var titre = ici.length ? 'Autres communes dotées d\'un zonage' : 'Communes dotées d\'un zonage — arrêté et cartes (PDF)';
+    var liste = '<ul>' + autres.map(function (c) { return '<li>' + lienCarte(c) + (c.arrete ? ' <small>arrêté ' + esc(c.arrete) + '</small>' : '') + (c.arrete_url ? '<small>' + lienArrete(c) + '</small>' : '') + '</li>'; }).join('') + '</ul>';
     return '<div class="zn-cartes">' +
-      ici.map(function (c) { return '<div>' + lienCarte(c, 'zn-carte-ici') + '<small>Arrêté ' + esc(c.arrete) + ', suivi de ses cartes. Le fichier est lourd : son ouverture peut prendre une minute.</small></div>'; }).join('') +
-      (autres.length ? '<div class="zn-cartes-titre">' + (ici.length ? 'Autres communes dotées d\'un zonage' : 'Communes dotées d\'un zonage — arrêté et cartes (PDF)') + '</div><ul>' +
-        autres.map(function (c) { return '<li>' + lienCarte(c) + ' <small>arrêté ' + esc(c.arrete) + '</small></li>'; }).join('') + '</ul>' : '') +
+      ici.map(function (c) {
+        return '<div>' + lienCarte(c, 'zn-carte-ici') + '<small>' + (c.arrete_url ? 'Carte annexée à l\'arrêté' + (c.arrete ? ' ' + esc(c.arrete) : '') + lienArrete(c) + '.' : (c.arrete ? 'Arrêté ' + esc(c.arrete) + ', suivi de ses cartes.' : 'Arrêté de zonage de la commune, suivi de ses cartes.')) +
+          ' Le fichier peut être lourd : son ouverture peut prendre une minute.</small></div>';
+      }).join('') +
+      (autres.length > 6 ? '<details class="zn-cartes-plus"><summary>' + titre + ' (' + autres.length + ')</summary>' + liste + '</details>'
+        : autres.length ? '<div class="zn-cartes-titre">' + titre + '</div>' + liste : '') +
+      docs.map(function (d) { return '<div class="zn-cartes-doc"><a href="' + esc(d.url) + '" target="_blank" rel="noopener"><i class="bi bi-file-earmark-pdf" aria-hidden="true"></i> ' + esc(d.titre) + '</a></div>'; }).join('') +
       '</div>';
   }
   function ligne(z) {
