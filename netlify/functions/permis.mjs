@@ -161,8 +161,8 @@ export const handler = async (event) => {
       },
     ],
     disclaimer: {
-      titre: "Numéros PC et DP",
-      message: "Les numéros individuels de Permis de Construire (PC) et Déclarations Préalables (DP) ne sont pas exposés via une API publique nationale temps réel. Seul Auvergne-Rhône-Alpes publie un dataset géolocalisé. Pour obtenir un numéro précis, contactez directement le service urbanisme de la mairie ci-contre ou consultez les affichages publics en mairie. Les numéros de diagnostic DPE (logements neufs) listés ci-dessus servent de référence indirecte pour les constructions récemment achevées.",
+      titre: "Permis de la parcelle",
+      message: "Les permis et déclarations délivrés sur la parcelle étudiée sont recherchés dans la base nationale Sitadel et affichés dans le bloc « Permis et autorisations d'urbanisme sur la parcelle » de l'étude. Les chiffres ci-dessus concernent toute la commune : ce sont des logements neufs diagnostiqués (ADEME), pas des permis. Le dossier complet d'un permis se consulte au service urbanisme de la mairie.",
     },
     note: "Proxy 'logements neufs' = construction récente terminée + diagnostiquée (ADEME DPE Neuf). Chaque enregistrement inclut un numéro DPE officiel.",
   });

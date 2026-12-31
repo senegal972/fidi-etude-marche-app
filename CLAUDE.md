@@ -265,6 +265,23 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   code, résultat gardé en mémoire s'il est complet. Hors Martinique : `etat:'hors'` (aucun zonage de PPR publié à l'échelle nationale).
   Tests : `tests/secteurs.test.mjs`.
 
+### Permis délivrés sur la parcelle — `_permis.mjs`, `permis-parcelle.mjs`, `permis-parcelle.js` / `permis-parcelle.css` (`FidiPermisParcelle`)
+- Source : base nationale **Sitadel** (SDES, API DiDo `data.statistiques.developpement-durable.gouv.fr`, sans clé, mise à jour mensuelle) — quatre fichiers
+  (`FICHIERS` : logements, locaux, permis d'aménager, permis de démolir ; les noms de colonnes changent d'un fichier à l'autre), lus **par commune**
+  (`COMM=eq:<insee>` + `columns=`, environ 6 s par fichier quel que soit le filtre) puis filtrés sur les 25 références cadastrales de chaque ligne.
+  Aucune base ouverte de permis n'a été trouvée pour les collectivités des Antilles et de Guyane (data.gouv.fr, décembre 2026).
+- **Logique pure** (`_permis.mjs`, testée sans réseau) : `relever({ insee, parcelles }, lire)` → `etat` = `trouve | aucun | incomplet | indisponible |
+  sans_parcelle | sans_commune`. **« aucun » exige que les quatre fichiers aient répondu** ; un fichier coupé → `incomplet` (ou `trouve` + `incomplet:true`).
+  `cleParcelle` ignore casse et zéros de tête ; le préfixe de section n'est pas dans la base (`homonymes`, posé par l'écran quand `com_abs` ≠ `000`, ajoute
+  une réserve). `reparerAccents` relit les libellés mal encodés de la base. Libellés (`ETATS`, `TYPES`, `NATURES`, `DESTINATIONS`) = dictionnaire publié.
+- **Limites de la base, toujours affichées** (`RESERVES`) : ni refus, ni demandes en cours, ni permis d'avant 2013, ni extensions sans nouveau logement, ni
+  travaux sans surface créée ; recherche sur la référence déclarée (ancien numéro de parcelle non retrouvé). Ne jamais écrire « aucun permis ».
+- **Route** `POST /api/permis-parcelle { insee, parcelles:[{ section, numero }] }` (session exigée, délai 26 s) ; résultat complet gardé 24 h (`_cache.mjs`).
+- **Écran** : `FidiPermisParcelle.charger()` appelé aux mêmes endroits que les zonages (parcelle connue, parcelles ajoutées, parcelle introuvable) ; bloc
+  `#permisParcelleInfo` (`data-flag="permis"`), relevé dans `__fidiData.permis_parcelle` ; `htmlRapport(r)` pour le rapport A4 (case `permis_parcelle`).
+  L'ancien bloc `#permisSection` (option « Permis », `/api/permis`) reste : logements neufs diagnostiqués de la commune et contact de la mairie.
+  Non fait : relevé non enregistré dans Notion (refait à la réouverture), non repris dans l'avis de valeur. Tests : `tests/permis-parcelle.test.mjs`.
+
 ### Zonages réglementaires outre-mer — `_zonages_sources.mjs`, `_zonages.mjs`, `zonages.mjs`, `zonages.js` / `zonages.css`
 - Territoires : 971, 972, 973, 978 (`territoireDe(insee)`) ; ailleurs le bloc n'apparaît pas. Quatre zonages : forêt publique (ONF, **bloquant**),
   50 pas géométriques, archéologie (ZPPA), zone agricole (**sous conditions**).

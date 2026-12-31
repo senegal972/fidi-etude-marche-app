@@ -22,6 +22,9 @@
 [functions."permis"]
   timeout = 15
 
+[functions."permis-parcelle"]
+  timeout = 26
+
 [functions."loyers"]
   timeout = 20
 
@@ -380,6 +383,11 @@
 [[redirects]]
   from   = "/api/comparables-inbox"
   to     = "/.netlify/functions/comparables-inbox"
+  status = 200
+
+[[redirects]]
+  from   = "/api/permis-parcelle"
+  to     = "/.netlify/functions/permis-parcelle"
   status = 200
 
 [[redirects]]

@@ -346,6 +346,12 @@
 @media (max-width: 768px){
   .al-carte{height:300px;}
   .al-legende figure{width:100%;}
+  .pp-bloc{padding:.7rem .75rem;}
+  .pp-niveau{margin-left:0;}
+  .pp-tableau thead{display:none;}
+  .pp-tableau table,.pp-tableau tbody,.pp-tableau tr,.pp-tableau th,.pp-tableau td{display:block;width:auto;}
+  .pp-tableau tbody tr{border-bottom:1px solid #dfe3e9;padding:.5rem 0;}
+  .pp-tableau tbody th,.pp-tableau tbody td{border:0;padding:.15rem 0;width:auto;}
   .zn-bloc{padding:.7rem .75rem;}
   .zn-niveau{margin-left:0;}
   .zn-tableau thead{display:none;}

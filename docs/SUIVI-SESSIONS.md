@@ -83,7 +83,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.74.0 | 2026-12-17 | Claude Code (cloud) | Estimation vénale : bouton « Faire une offre d'achat » (chaîne de la valeur, charges, marge, lettre d'offre), gardée avec l'étude | `9bad7d5` |
 | 1.74.1 | 2026-12-17 | Claude Code (cloud) | Offre d'achat : montant en lettres, toutes les parcelles dans le titre, justification sans marge fantôme (arrondi vers le bas), prêt calculé depuis l'apport | `ea758af` |
 | 1.75.0 | 2026-12-27 | Claude Code (cloud) | Archéologie (Martinique) : cartes PDF de la DAC ouvertes depuis la rubrique des zonages, les cinq communes listées | `d1ac933` |
-| 1.76.0 | 2026-12-27 | Claude Code (cloud) | Archéologie : cartes PDF de Guadeloupe (24 communes), Saint-Martin et Guyane (2 communes) ouvertes depuis la rubrique des zonages | (ce commit) |
+| 1.76.0 | 2026-12-27 | Claude Code (cloud) | Archéologie : cartes PDF de Guadeloupe (24 communes), Saint-Martin et Guyane (2 communes) ouvertes depuis la rubrique des zonages | `278e2a6` |
+| 1.77.0 | 2026-12-31 | Claude Code (cloud) | Permis et autorisations d'urbanisme délivrés sur la parcelle (base nationale Sitadel), affichés dans l'étude et le rapport | (ce commit) |
 
 ## État des branches au 2026-11-16
 

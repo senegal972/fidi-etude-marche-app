@@ -1,0 +1,26 @@
+/* Permis et autorisations d'urbanisme sur la parcelle (permis-parcelle.js). Règles ≤ 768 px dans mobile.css. */
+.pp-bloc{margin-top:.75rem;border:1px solid #dfe3e9;border-radius:12px;background:#fff;padding:.85rem 1rem;}
+.pp-tete{display:flex;flex-wrap:wrap;align-items:center;gap:.6rem;margin-bottom:.3rem;}
+.pp-tete h4{margin:0;font-size:1rem;font-weight:700;color:var(--fidi-blue,#0C447C);}
+.pp-tete h4 i{margin-right:.4rem;}
+.pp-niveau{margin-left:auto;font-size:.76rem;font-weight:700;border-radius:999px;padding:.15rem .7rem;}
+.pp-niv-trouve{background:#e6effb;color:#0c447c;}
+.pp-niv-aucun,.pp-niv-sans_parcelle,.pp-niv-sans_commune{background:#eceff3;color:#465264;}
+.pp-niv-incomplet,.pp-niv-indisponible{background:#fdf0dd;color:#7a4b06;}
+.pp-note{margin:0 0 .6rem;font-size:.86rem;color:#3a4656;}
+.pp-tableau{overflow-x:auto;}
+.pp-tableau table{width:100%;border-collapse:collapse;font-size:.86rem;}
+.pp-tableau thead th{font-size:.72rem;text-transform:uppercase;letter-spacing:.4px;color:#5b6675;font-weight:700;padding:.35rem .5rem;border-bottom:1px solid #dfe3e9;text-align:left;}
+.pp-tableau tbody th,.pp-tableau tbody td{padding:.55rem .5rem;border-bottom:1px solid #eef1f5;vertical-align:top;text-align:left;}
+.pp-tableau tbody th{font-weight:700;color:#1f2a3a;width:13rem;}
+.pp-tableau tbody th small{display:block;font-weight:400;color:#465264;font-size:.8rem;overflow-wrap:anywhere;}
+.pp-suite{width:15rem;color:#3a4656;}
+.pp-projet{color:#3a4656;overflow-wrap:anywhere;}
+.pp-pastille{display:inline-block;font-weight:700;font-size:.78rem;border-radius:999px;padding:.1rem .6rem;margin-bottom:.2rem;background:#eceff3;color:#465264;}
+.pp-etat-2{background:#e6effb;color:#0c447c;}
+.pp-etat-4{background:#fde8e6;color:#8a1c16;}
+.pp-etat-5{background:#fdf0dd;color:#7a4b06;}
+.pp-etat-6{background:#e3f3ec;color:#0b5c44;}
+.pp-alerte{margin:.6rem 0 0;font-size:.82rem;color:#7a4b06;}
+.pp-source{margin:.6rem 0 0;font-size:.76rem;color:#5b6675;}
+.pp-reserves{margin:.4rem 0 0;padding-left:1.1rem;font-size:.76rem;color:#5b6675;}
