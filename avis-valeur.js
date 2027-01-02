@@ -786,7 +786,7 @@
       '</div>' +
       fld('Zones de risque sur le terrain', 'loc.secteurs', { flag: true, ta: true, rows: 2, tip: 'Secteurs du PPRN qui couvrent le terrain et surface constructible restante (potentiel constructible de l\'étude)' }) +
       fld('Zonages réglementaires', 'loc.zonages', { flag: true, ta: true, rows: 2, tip: 'Forêt publique, 50 pas géométriques, archéologie, zone agricole (relevé de l\'étude)' }) +
-      fld('Permis délivrés sur la parcelle', 'loc.permis', { flag: true, ta: true, rows: 2, tip: 'Permis et autorisations d\'urbanisme qui citent la parcelle, relevés par l\'étude dans la base nationale Sitadel (depuis 2013). Le relevé arrive quelques secondes après l\'analyse.' }) +
+      fld('Permis délivrés sur la parcelle', 'loc.permis', { flag: true, ta: true, rows: 2, ajuste: true, tip: 'Permis et autorisations d\'urbanisme qui citent la parcelle, relevés par l\'étude dans la base nationale Sitadel (depuis 2013). Le relevé arrive quelques secondes après l\'analyse.' }) +
       fld('Installations classées (ICPE)', 'loc.icpe', { flag: true }) +
       '</div>' +
       fld('Commentaire localisation / environnement', 'loc.commentaire', { type: 'textarea', rows: 2 });
@@ -1716,7 +1716,7 @@
     var v = esc(raw == null ? '' : raw);
     var attrs = 'data-p="' + path + '"' + (opts.step ? ' step="' + opts.step + '"' : '') + (opts.ph ? ' placeholder="' + esc(opts.ph) + '"' : '');
     var input;
-    if (type === 'textarea') input = '<textarea rows="' + (opts.rows || 3) + '" ' + attrs + '>' + v + '</textarea>';
+    if (type === 'textarea') input = '<textarea rows="' + (opts.rows || 3) + '"' + (opts.ajuste ? ' class="av-ajuste"' : '') + ' ' + attrs + '>' + v + '</textarea>';
     else if (type === 'select') {
       input = '<select ' + attrs + '>' + opts.options.map(function (o) {
         return '<option' + (String(o) === String(getPath(state.data, path)) ? ' selected' : '') + '>' + esc(o) + '</option>';
@@ -2781,6 +2781,17 @@
   function liveItem(k, v) { return '<div class="av-live-item"><span class="av-live-k">' + k + '</span><span class="av-live-v">' + v + '</span></div>'; }
 
   // ── Navigation sections ─────────────────────────────────────
+  // Champ de texte dont la hauteur suit le contenu (classe « av-ajuste ») : tout le texte se lit sans défiler, jusqu'à HAUTEUR_AJUSTE_MAX.
+  var HAUTEUR_AJUSTE_MAX = 320;
+  function ajusterHauteurs(racine) {
+    var liste = racine && racine.classList && racine.classList.contains('av-ajuste') ? [racine] : (racine || document).querySelectorAll('#avFormContent textarea.av-ajuste');
+    Array.prototype.forEach.call(liste, function (t) {
+      t.style.height = 'auto';
+      var h = t.scrollHeight + (t.offsetHeight - t.clientHeight);
+      if (h > 0) t.style.height = Math.min(h, HAUTEUR_AJUSTE_MAX) + 'px';
+    });
+  }
+
   function showSection(id) {
     // Si la section demandée n'est plus visible (ex bascule vente→location cache
     // 'loyers'), on retombe sur la 1re section visible.
@@ -2789,6 +2800,7 @@
     state.section = id;
     var c = document.getElementById('avFormContent');
     if (c) c.innerHTML = renderSection(id);
+    ajusterHauteurs();
     document.querySelectorAll('.av-tab').forEach(function (t) { t.classList.toggle('active', t.dataset.sec === id); });
     var selSec = document.getElementById('avSecSelect');
     if (selSec) {
@@ -2964,6 +2976,7 @@
 
   function onInput(e) {
     var el = e.target;
+    if (el.classList && el.classList.contains('av-ajuste')) ajusterHauteurs(el);
     // Réglages de la recherche d'annonces (portails, périmètre) : préférences du poste, pas une saisie de l'avis.
     if (el.dataset && (el.dataset.veillePortail || el.dataset.veilleRayon)) {
       if (e.type !== 'change') return;
@@ -4519,6 +4532,7 @@
     majBoutonApercu();
     if (estMobile()) { var corps = document.querySelector('#avisModal .modal-body'); if (corps) corps.scrollTop = 0; }
     refreshOutputs();
+    ajusterHauteurs();   // la largeur du formulaire vient de changer
   }
 
   // ── Actions ─────────────────────────────────────────────────

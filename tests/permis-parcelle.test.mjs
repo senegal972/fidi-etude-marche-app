@@ -131,4 +131,7 @@ test("écran : textes selon l'état, parcelles de l'étude, branchements", () =>
   assert.ok(lire("rapport-a4.js").includes("FidiPermisParcelle.htmlRapport(d.permis_parcelle)"));
   assert.ok(lire("mobile.css").includes(".pp-tableau thead{display:none;}"));
   assert.ok(!/style="/.test(lire("permis-parcelle.js").split("// ─── Écran")[1]), "pas de style en ligne à l'écran");
+  // Avis : le champ des permis grandit avec son texte (1.77.2).
+  assert.ok(/'loc\.permis', \{[^}]*ajuste: true/.test(avis), "champ des permis à hauteur ajustée");
+  assert.ok(avis.includes("function ajusterHauteurs(") && (avis.match(/ajusterHauteurs\(/g) || []).length >= 4, "ajusté à l'affichage, à la saisie et à l'ouverture de l'aperçu");
 });
