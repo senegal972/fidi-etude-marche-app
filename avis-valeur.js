@@ -232,7 +232,7 @@
         entretienPct: 0, // terrain : décote d'entretien / remise en état (nettoyage, débroussaillage)
         vetusteManuel: '', commentaire: ''
       },
-      loc: { adresse: '', lat: '', lon: '', sismicite: '', radon: '', ppr: '', icpe: '', risquesDetail: '', zonages: '', secteurs: '', carteAleas: '', commentaire: '' },
+      loc: { adresse: '', lat: '', lon: '', sismicite: '', radon: '', ppr: '', icpe: '', risquesDetail: '', zonages: '', secteurs: '', permis: '', carteAleas: '', commentaire: '' },
       comparables: [],
       acm: { prixM2Manuel: '' },
       ponderation: { active: false,
@@ -786,6 +786,7 @@
       '</div>' +
       fld('Zones de risque sur le terrain', 'loc.secteurs', { flag: true, ta: true, rows: 2, tip: 'Secteurs du PPRN qui couvrent le terrain et surface constructible restante (potentiel constructible de l\'étude)' }) +
       fld('Zonages réglementaires', 'loc.zonages', { flag: true, ta: true, rows: 2, tip: 'Forêt publique, 50 pas géométriques, archéologie, zone agricole (relevé de l\'étude)' }) +
+      fld('Permis délivrés sur la parcelle', 'loc.permis', { flag: true, ta: true, rows: 2, tip: 'Permis et autorisations d\'urbanisme qui citent la parcelle, relevés par l\'étude dans la base nationale Sitadel (depuis 2013). Le relevé arrive quelques secondes après l\'analyse.' }) +
       fld('Installations classées (ICPE)', 'loc.icpe', { flag: true }) +
       '</div>' +
       fld('Commentaire localisation / environnement', 'loc.commentaire', { type: 'textarea', rows: 2 });
@@ -922,6 +923,8 @@
       }
       poserAuto(d.loc, 'zonages', zonagesEtudeTexte(fidi));
       poserAuto(d.loc, 'secteurs', secteursEtudeTexte());
+      // Permis délivrés sur la parcelle (relevé de l'étude, permis-parcelle.js).
+      if (window.FidiPermisParcelle && window.FidiPermisParcelle.texteAvis) poserAuto(d.loc, 'permis', window.FidiPermisParcelle.texteAvis(fidi.permis_parcelle));
       var icp = fidi.risques && fidi.risques.icpe, ic = icp == null ? null : (Array.isArray(icp) ? icp.length : (typeof icp === 'object' ? icp.count : icp));
       if (ic != null && ic !== '') poserAuto(d.loc, 'icpe', ic + ' installation' + (Number(ic) > 1 ? 's' : '') + ' classée' + (Number(ic) > 1 ? 's' : '') + ' dans le périmètre de l\'étude');
     } catch (e) {}
@@ -6288,6 +6291,7 @@
       L.risquesDetail ? ['Synthèse risques', L.risquesDetail] : null,
       L.secteurs ? ['Zones de risque sur le terrain', L.secteurs] : null,
       L.zonages ? ['Zonages réglementaires', L.zonages] : null,
+      L.permis ? ['Permis délivrés sur la parcelle', L.permis] : null,
       L.icpe ? ['Installations classées', L.icpe] : null
     ].filter(Boolean);
     if (mapImg || riskLines.length) {

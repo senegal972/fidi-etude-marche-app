@@ -117,6 +117,13 @@ test("écran : textes selon l'état, parcelles de l'étude, branchements", () =>
   assert.ok(M.htmlRapport({ ...r, homonymes: true }).includes("préfixes de section"));
   assert.equal(M.htmlRapport({ ...base, etat: "sans_parcelle" }), "");
   assert.ok(M.htmlRapport({ ...base, etat: "aucun" }).includes("ne prouve pas"), "le rapport garde la réserve quand rien n'est trouvé");
+  // Avis de valeur : phrase reprise dans « Localisation et risques ».
+  assert.match(M.texteAvis(r), /^Permis de construire n° PC1 : travaux terminés, autorisé le 0?2\/0?4\/2019, achèvement déclaré le 30\/0?6\/2021, nouvelle construction, 1 logement créé, 120 m² créés \(base nationale Sitadel/);
+  assert.match(M.texteAvis({ ...r, incomplet: true }), /relevé incomplet/);
+  assert.match(M.texteAvis({ ...base, etat: "aucun" }), /ne prouve pas l'absence de permis/);
+  assert.equal(M.texteAvis({ ...base, etat: "indisponible" }), ""); assert.equal(M.texteAvis({ ...base, etat: "incomplet" }), ""); assert.equal(M.texteAvis(null), "");
+  const avis = lire("avis-valeur.js");
+  assert.ok(avis.includes("poserAuto(d.loc, 'permis'") && avis.includes("'loc.permis'") && avis.includes("L.permis ? ['Permis délivrés sur la parcelle'"));
   const index = lire("index.html");
   assert.ok(index.includes('/permis-parcelle.js') && index.includes('/permis-parcelle.css') && index.includes("permisParcelleInfo:'permis'"));
   assert.ok(index.indexOf("/permis-parcelle.css") < index.indexOf("/mobile.css"), "mobile.css reste chargé en dernier");

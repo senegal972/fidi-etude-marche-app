@@ -1,9 +1,10 @@
 {
   "name": "Étude de marché & Avis de valeur — Optimmo Dom",
-  "version": "1.77.0",
-  "build_date": "2026-12-31T10:00:00-04:00",
-  "build_label": "Permis délivrés sur la parcelle : recherche dans la base nationale Sitadel, affichée dans l'étude",
+  "version": "1.77.1",
+  "build_date": "2027-01-02T10:00:00-04:00",
+  "build_label": "Avis de valeur : permis délivrés sur la parcelle repris de l'étude",
   "changelog": [
+    "1.77.1 — Avis de valeur : les permis et autorisations d'urbanisme relevés par l'étude sur la parcelle sont repris dans l'avis, rubrique « Localisation et risques » (champ « Permis délivrés sur la parcelle », modifiable) et dans le document : numéro, état, date d'autorisation, nature du projet, logements et surface créés, avec la portée du relevé. Quand rien n'est trouvé, l'avis écrit que cela ne prouve pas l'absence de permis ; quand la base n'a pas répondu, le champ reste vide.",
     "1.77.0 — Permis de construire : dès que la parcelle est connue, l'étude recherche dans la base nationale des autorisations d'urbanisme (Sitadel, ministère chargé du logement, mise à jour chaque mois) les permis de construire, déclarations préalables, permis d'aménager et permis de démolir qui citent la référence cadastrale du bien, pour toutes les parcelles du terrain. Pour chacun : numéro, date d'autorisation, état (autorisé, chantier commencé, travaux terminés, annulé), nature du projet, logements et surface créés, adresse déclarée. Le bloc dit clairement ce que la base ne contient pas (refus, demandes en cours, permis d'avant 2013, extensions sans nouveau logement) et signale un relevé incomplet quand une partie de la base n'a pas répondu. Le relevé est repris dans le rapport A4.",
     "1.76.0 — Zonages réglementaires · Archéologie : comme en Martinique, la rubrique ouvre maintenant la carte PDF de la commune du terrain en Guadeloupe (24 communes dotées d'un zonage, fichiers de la préfecture : arrêté suivi de ses cartes), à Saint-Martin (un fichier) et en Guyane (Cayenne et Rémire-Montjoly : carte annexée à l'arrêté, avec le texte de l'arrêté à part) ; les autres communes sont listées en dessous. En Guadeloupe, l'arrêté général des communes sans zonage est aussi proposé.",
     "1.75.0 — Zonages réglementaires · Archéologie (Martinique) : la rubrique ouvre maintenant directement le fichier PDF de la DAC (l'arrêté suivi de ses cartes) pour la commune du terrain, et liste les cartes des quatre autres communes dotées d'un zonage (Bellefontaine, Fort-de-France, Les Anses-d'Arlet, Les Trois-Îlets, Saint-Pierre) ; ces cartes restent proposées quand la commune du terrain n'a pas d'arrêté. Le rapport A4 cite le lien de la carte de la commune. La page générale de la DAC reste en dessous.",

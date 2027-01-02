@@ -280,7 +280,11 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
 - **Écran** : `FidiPermisParcelle.charger()` appelé aux mêmes endroits que les zonages (parcelle connue, parcelles ajoutées, parcelle introuvable) ; bloc
   `#permisParcelleInfo` (`data-flag="permis"`), relevé dans `__fidiData.permis_parcelle` ; `htmlRapport(r)` pour le rapport A4 (case `permis_parcelle`).
   L'ancien bloc `#permisSection` (option « Permis », `/api/permis`) reste : logements neufs diagnostiqués de la commune et contact de la mairie.
-  Non fait : relevé non enregistré dans Notion (refait à la réouverture), non repris dans l'avis de valeur. Tests : `tests/permis-parcelle.test.mjs`.
+  Non fait : relevé non enregistré dans Notion (refait à la réouverture). Tests : `tests/permis-parcelle.test.mjs`.
+- **Avis de valeur** (1.77.1) : `texteAvis(r)` (pur, testé) → une phrase par autorisation + portée du relevé ; `aucun` = « ne prouve pas l'absence de permis » ;
+  `indisponible` / `incomplet` sans résultat = chaîne vide (le champ reste vide). `injectEtudeGeoCadastre` le pose par `poserAuto(d.loc, 'permis', …)` ; champ
+  `loc.permis` (rubrique « Localisation et risques »), ligne « Permis délivrés sur la parcelle » du document. Le relevé arrive quelques secondes après
+  l'analyse : un avis ouvert avant ne le reçoit qu'à l'ouverture suivante.
 
 ### Zonages réglementaires outre-mer — `_zonages_sources.mjs`, `_zonages.mjs`, `zonages.mjs`, `zonages.js` / `zonages.css`
 - Territoires : 971, 972, 973, 978 (`territoireDe(insee)`) ; ailleurs le bloc n'apparaît pas. Quatre zonages : forêt publique (ONF, **bloquant**),

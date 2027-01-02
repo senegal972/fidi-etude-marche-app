@@ -66,6 +66,27 @@
     return 'La commune du bien n\'est pas identifiée : la recherche est impossible.';
   }
 
+  // Texte repris par l'avis de valeur (rubrique « Localisation et risques ») : une phrase par autorisation, puis la portée du relevé.
+  // Base indisponible ou parcelle inconnue : rien (le champ de l'avis reste vide plutôt que d'affirmer quoi que ce soit).
+  function texteAvis(r) {
+    if (!r || !r.etat) return '';
+    var ou = (r.parcelles || []).length > 1 ? 'les parcelles ' + r.parcelles.join(', ') : 'la parcelle ' + ((r.parcelles || [])[0] || '');
+    var portee = 'base nationale Sitadel, autorisations délivrées depuis ' + (r.depuis || 2013) + ', hors refus, demandes en cours et travaux sans surface créée';
+    if (r.etat === 'trouve') {
+      return r.autorisations.map(function (a) {
+        var t = [a.etat_libelle.toLowerCase()];
+        if (a.date_autorisation) t.push('autorisé le ' + dateFr(a.date_autorisation)); else if (a.annee_depot) t.push('déposé en ' + a.annee_depot);
+        if (a.date_achevement) t.push('achèvement déclaré le ' + dateFr(a.date_achevement));
+        if (a.nature) t.push(a.nature.toLowerCase());
+        if (a.logements) t.push(pluriel(a.logements, 'logement créé', 'logements créés'));
+        if (a.surface_m2) t.push(nombre(a.surface_m2) + ' m² créés');
+        return a.type_libelle + ' n° ' + (a.numero || '—') + ' : ' + t.join(', ');
+      }).join(' ; ') + ' (' + portee + (r.incomplet ? ' ; relevé incomplet' : '') + (r.homonymes ? ' ; référence à vérifier sur l\'adresse déclarée' : '') + ').';
+    }
+    if (r.etat === 'aucun') return 'Aucune autorisation publiée ne cite ' + ou + ' (' + portee + ') : cela ne prouve pas l\'absence de permis, à vérifier en mairie.';
+    return '';
+  }
+
   // ─── Rapport A4 (pur ; seul endroit du module qui porte des styles en ligne, aux teintes de référence du rapport) ───────────
   function htmlRapport(r) {
     if (!r || !r.etat || r.etat === 'sans_parcelle' || r.etat === 'sans_commune') return '';
@@ -83,7 +104,7 @@
       '<p style="font-size:7.5pt;color:#6a7385;margin:2mm 0 0;">Source : ' + esc(r.source || 'Sitadel') + ', autorisations délivrées depuis ' + esc(r.depuis) + '. ' + reserves(r).map(esc).join(' ') + '</p></div>';
   }
 
-  var api = { htmlRapport: htmlRapport, parcelles: parcelles, resume: resume, pastille: pastille, suite: suite, projet: projet, reserves: reserves, RESERVES: RESERVES };
+  var api = { htmlRapport: htmlRapport, texteAvis: texteAvis, parcelles: parcelles, resume: resume, pastille: pastille, suite: suite, projet: projet, reserves: reserves, RESERVES: RESERVES };
   window.FidiPermisParcelle = api;
   if (!document) return;
 

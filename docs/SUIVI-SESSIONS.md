@@ -84,7 +84,8 @@ Ce dépôt est modifié depuis plusieurs outils (Claude Code sur le PC, Claude C
 | 1.74.1 | 2026-12-17 | Claude Code (cloud) | Offre d'achat : montant en lettres, toutes les parcelles dans le titre, justification sans marge fantôme (arrondi vers le bas), prêt calculé depuis l'apport | `ea758af` |
 | 1.75.0 | 2026-12-27 | Claude Code (cloud) | Archéologie (Martinique) : cartes PDF de la DAC ouvertes depuis la rubrique des zonages, les cinq communes listées | `d1ac933` |
 | 1.76.0 | 2026-12-27 | Claude Code (cloud) | Archéologie : cartes PDF de Guadeloupe (24 communes), Saint-Martin et Guyane (2 communes) ouvertes depuis la rubrique des zonages | `278e2a6` |
-| 1.77.0 | 2026-12-31 | Claude Code (cloud) | Permis et autorisations d'urbanisme délivrés sur la parcelle (base nationale Sitadel), affichés dans l'étude et le rapport | (ce commit) |
+| 1.77.0 | 2026-12-31 | Claude Code (cloud) | Permis et autorisations d'urbanisme délivrés sur la parcelle (base nationale Sitadel), affichés dans l'étude et le rapport | `6a626d7` |
+| 1.77.1 | 2027-01-02 | Claude Code (cloud) | Avis de valeur : permis délivrés sur la parcelle repris de l'étude (rubrique Localisation et risques, et document) | (ce commit) |
 
 ## État des branches au 2026-11-16
 
