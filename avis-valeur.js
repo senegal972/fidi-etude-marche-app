@@ -784,8 +784,8 @@
       fld('PPRN', 'loc.ppr', { flag: true, tip: 'Plan(s) de prévention des risques naturels' }) +
       fld('Synthèse risques', 'loc.risquesDetail', { flag: true }) +
       '</div>' +
-      fld('Zones de risque sur le terrain', 'loc.secteurs', { flag: true, ta: true, rows: 2, tip: 'Secteurs du PPRN qui couvrent le terrain et surface constructible restante (potentiel constructible de l\'étude)' }) +
-      fld('Zonages réglementaires', 'loc.zonages', { flag: true, ta: true, rows: 2, tip: 'Forêt publique, 50 pas géométriques, archéologie, zone agricole (relevé de l\'étude)' }) +
+      fld('Zones de risque sur le terrain', 'loc.secteurs', { flag: true, ta: true, rows: 2, ajuste: true, tip: 'Secteurs du PPRN qui couvrent le terrain et surface constructible restante (potentiel constructible de l\'étude)' }) +
+      fld('Zonages réglementaires', 'loc.zonages', { flag: true, ta: true, rows: 2, ajuste: true, tip: 'Forêt publique, 50 pas géométriques, archéologie, zone agricole (relevé de l\'étude)' }) +
       fld('Permis délivrés sur la parcelle', 'loc.permis', { flag: true, ta: true, rows: 2, ajuste: true, tip: 'Permis et autorisations d\'urbanisme qui citent la parcelle, relevés par l\'étude dans la base nationale Sitadel (depuis 2013). Le relevé arrive quelques secondes après l\'analyse.' }) +
       fld('Installations classées (ICPE)', 'loc.icpe', { flag: true }) +
       '</div>' +

@@ -285,7 +285,7 @@ ou de l'habillage passe par ces fichiers, pas par du code ajouté dans `index.ht
   `indisponible` / `incomplet` sans résultat = chaîne vide (le champ reste vide). `injectEtudeGeoCadastre` le pose par `poserAuto(d.loc, 'permis', …)` ; champ
   `loc.permis` (rubrique « Localisation et risques »), ligne « Permis délivrés sur la parcelle » du document. Le relevé arrive quelques secondes après
   l'analyse : un avis ouvert avant ne le reçoit qu'à l'ouverture suivante. (1.77.2) `fld(…, { ajuste:true })` → `textarea.av-ajuste`, hauteur
-  réglée sur le contenu par `ajusterHauteurs()` (affichage de la rubrique, saisie, ouverture de l'aperçu ; plafond `HAUTEUR_AJUSTE_MAX`).
+  réglée sur le contenu par `ajusterHauteurs()` (affichage de la rubrique, saisie, ouverture de l'aperçu ; plafond `HAUTEUR_AJUSTE_MAX`). Même réglage pour `loc.secteurs` et `loc.zonages` (1.77.3).
 
 ### Zonages réglementaires outre-mer — `_zonages_sources.mjs`, `_zonages.mjs`, `zonages.mjs`, `zonages.js` / `zonages.css`
 - Territoires : 971, 972, 973, 978 (`territoireDe(insee)`) ; ailleurs le bloc n'apparaît pas. Quatre zonages : forêt publique (ONF, **bloquant**),
